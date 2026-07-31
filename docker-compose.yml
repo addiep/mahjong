@@ -23,8 +23,6 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data         # persists TLS certs across restarts
       - caddy_config:/config
-    extra_hosts:
-      - "host.docker.internal:host-gateway"      
     depends_on:
       - game-server
     networks:
@@ -37,4 +35,3 @@ services:
 volumes:
   caddy_data:
   caddy_config:
-

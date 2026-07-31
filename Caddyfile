@@ -5,9 +5,3 @@
 mj.adamsmith.cv {
     reverse_proxy game-server:3000
 }
-
-hermes.adamsmith.cv {
-reverse_proxy host.docker.internal:9119
-
-}
-
