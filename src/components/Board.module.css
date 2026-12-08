@@ -192,6 +192,30 @@
 
 .actionBar { width: 100%; max-width: 560px; min-height: 44px; }
 
+/* --- Small windows (Todo L8; see useCompactLayout) --- */
+
+.board[data-compact] {
+  gap: 8px;
+  padding: 8px;
+  grid-template-columns: 180px minmax(0, 1fr) 180px;
+}
+
+.board[data-compact] .scorePanel { top: 8px; left: 8px; width: 180px; }
+.board[data-compact] .seat { padding: 6px 8px; gap: 4px; }
+/* Side hands sit low in their column, below the score panel. */
+.board[data-compact] .slotLeft,
+.board[data-compact] .slotRight { align-items: flex-end; }
+.board[data-compact] .handVertical { max-width: 160px; }
+
+/* Melds and bonus tiles sit beside the hand, wrapping only if they must. */
+.handRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 6px 16px;
+}
+
 /* --- Narrow screens --- */
 
 @media (max-width: 720px) {

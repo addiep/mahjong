@@ -13,6 +13,7 @@ import { inferTable, isWinningHand, type SeatIndex } from '@mahjong/engine';
 import { SEAT_NAMES, getAddKongOptions, getConcealedKongOptions } from './lib/game-helpers';
 import { useEventLog } from './hooks/useEventLog';
 import { useOnlineGame } from './hooks/useOnlineGame';
+import { useCompactLayout } from './hooks/useCompactLayout';
 import styles from './App.module.css';
 
 export function App() {
@@ -22,6 +23,9 @@ export function App() {
   const [speakEvents, setSpeakEvents] = useState(false);
   const { events, logEvent, clearEvents } = useEventLog(speakEvents);
   const online = useOnlineGame(logEvent, clearEvents);
+  // Small windows get a tighter table, with the guesses panel hidden unless asked for.
+  const compact = useCompactLayout();
+  const [showGuesses, setShowGuesses] = useState(false);
 
   // Lobby until game_start, then the server-driven Board.
   if (!online.onlineGameInfo) {
@@ -110,6 +114,16 @@ export function App() {
             />
             Reveal all hands
           </label>
+          {compact && (
+            <label>
+              <input
+                type="checkbox"
+                checked={showGuesses}
+                onChange={e => setShowGuesses(e.target.checked)}
+              />
+              Show guesses
+            </label>
+          )}
           <span>{SEAT_NAMES[localSeat]} seat</span>
         </div>
       </div>
@@ -133,7 +147,8 @@ export function App() {
             humanSeats={new Set([localSeat])}
             drawnTileId={onlineDrawnTileId}
             scores={online.onlineRunningTotals}
-            inference={inferTable(onlineState)}
+            compact={compact}
+            inference={!compact || showGuesses ? inferTable(onlineState) : undefined}
             wallBreak={onlineState.wallBreak}
             lastEvents={events}
           />

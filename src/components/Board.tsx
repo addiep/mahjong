@@ -80,6 +80,8 @@ export interface BoardProps {
    * chosen by the server each hand.
    */
   readonly wallBreak?: number | undefined;
+  /** Small-window layout (Todo L8): melds beside the hand, narrower sides. */
+  readonly compact?: boolean | undefined;
 }
 
 export function Board({
@@ -99,6 +101,7 @@ export function Board({
   scores,
   inference,
   wallBreak,
+  compact = false,
 }: BoardProps) {
   const { players, config, currentSeat, phase } = state;
   const base = localSeat ?? currentSeat;
@@ -131,6 +134,7 @@ export function Board({
         onConcealedKong={isDiscarding ? onConcealedKong : undefined}
         concealedKongOptions={isDiscarding ? concealedKongOptions : undefined}
         drawnTileId={isInteractive ? drawnTileId : undefined}
+        compact={compact}
       />
     );
   };
@@ -139,6 +143,7 @@ export function Board({
     <div
       className={styles.board}
       data-players={config.playerCount}
+      data-compact={compact || undefined}
       role="group"
       aria-label={`Mah Jong table, ${config.playerCount} players`}
     >
@@ -157,7 +162,7 @@ export function Board({
       <div className={styles.slotRight}>{renderSeat('right')}</div>
 
       <div className={styles.slotCentre}>
-        <DiscardArea state={state} wallBreak={wallBreak} />
+        <DiscardArea state={state} wallBreak={wallBreak} compact={compact} />
       </div>
 
       <div className={styles.slotBottom}>
@@ -175,7 +180,7 @@ export function Board({
 function SeatPanel({
   player, position, isCurrent, faceDown, interactive, isDiscarding,
   onDiscard, onDeclareWin, onAddKong, addKongOptions,
-  onConcealedKong, concealedKongOptions, drawnTileId,
+  onConcealedKong, concealedKongOptions, drawnTileId, compact,
 }: {
   player: PlayerState;
   position: SeatPosition;
@@ -190,9 +195,11 @@ function SeatPanel({
   onConcealedKong?: ((tileId: TileId) => void) | undefined;
   concealedKongOptions?: readonly { tileId: TileId; label: string }[] | undefined;
   drawnTileId?: TileId | null | undefined;
+  compact: boolean;
 }) {
   const vertical = position === 'left' || position === 'right';
-  const handSize = position === 'bottom' ? 68 : 50;
+  // Compact layout: smaller side hands, so they clear the score panel above.
+  const handSize = position === 'bottom' ? 68 : compact && vertical ? 40 : 50;
 
   const handBlock = interactive && !faceDown ? (
     <PlayerHand
@@ -242,9 +249,11 @@ function SeatPanel({
         <span className={styles.seatName}>{player.name}</span>
       </header>
 
-      {exposedAbove
-        ? (<>{exposedBlock}{handBlock}</>)
-        : (<>{handBlock}{exposedBlock}</>)}
+      {!exposedAbove
+        ? (<>{handBlock}{exposedBlock}</>)
+        : compact
+          ? (<div className={styles.handRow}>{exposedBlock}{handBlock}</div>)
+          : (<>{exposedBlock}{handBlock}</>)}
     </section>
   );
 }
@@ -280,6 +289,30 @@ const CELL_W = 62;
 const CELL_H = 66;
 const BBOX_W = 42;
 const BBOX_H = 52;
+// Most discards a hand can produce: 136 playing tiles less four hands of 13.
+const MAX_DISCARDS = 84;
+
+interface Grid { cols: number; rows: number; scale: number; }
+
+/**
+ * Full layout: the usual roomy cells, unless the discards would not all fit.
+ * Compact (or overflowing): tighter cells, scaled so that a whole hand's worth
+ * fits, so tiles never stack and never change size part-way through a hand.
+ */
+function discardGrid(w: number, h: number, count: number, compact: boolean): Grid {
+  const cols = Math.max(1, Math.floor(w / CELL_W));
+  const rows = Math.max(1, Math.floor(h / CELL_H));
+  if (!compact && count <= cols * rows) return { cols, rows, scale: 1 };
+
+  const need = Math.max(MAX_DISCARDS, count);
+  let scale = 1;
+  for (;;) {
+    const c = Math.max(1, Math.floor(w / ((BBOX_W + 4) * scale)));
+    const r = Math.max(1, Math.floor(h / ((BBOX_H + 2) * scale)));
+    if (c * r >= need || scale <= 0.4) return { cols: c, rows: r, scale };
+    scale -= 0.02;
+  }
+}
 
 function useElementSize<T extends HTMLElement>(ref: RefObject<T>): { w: number; h: number } {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -301,25 +334,27 @@ function cellOrder(cols: number, rows: number): Array<[number, number]> {
   return cells.sort((a, b) => hashFloat(`${a[0]}-${a[1]}`, 7) - hashFloat(`${b[0]}-${b[1]}`, 7));
 }
 
-function discardStyle(id: string, index: number, cols: number, rows: number, w: number, h: number): CSSProperties {
+function discardStyle(id: string, index: number, grid: Grid, w: number, h: number): CSSProperties {
+  const { cols, rows, scale } = grid;
   const order = cellOrder(cols, rows);
   const [c, r] = order[index % order.length] ?? [0, 0];
   const cw = w / cols;
   const ch = h / rows;
-  const maxJx = Math.max(0, (cw - BBOX_W) / 2);
-  const maxJy = Math.max(0, (ch - BBOX_H) / 2);
+  const maxJx = Math.max(0, (cw - BBOX_W * scale) / 2);
+  const maxJy = Math.max(0, (ch - BBOX_H * scale) / 2);
   const left = (c + 0.5) * cw + (hashFloat(id, 1) * 2 - 1) * maxJx;
   const top = (r + 0.5) * ch + (hashFloat(id, 2) * 2 - 1) * maxJy;
   const rot = (hashFloat(id, 3) * 2 - 1) * 10;
   return { left: `${left}px`, top: `${top}px`, ['--rot' as string]: `${rot}deg` } as CSSProperties;
 }
 
-function DiscardArea({ state, wallBreak }: { state: GameState; wallBreak?: number | undefined }) {
+function DiscardArea({ state, wallBreak, compact }: {
+  state: GameState; wallBreak?: number | undefined; compact: boolean;
+}) {
   const { discardPool, wall } = state;
   const poolRef = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(poolRef);
-  const cols = Math.max(1, Math.floor(w / CELL_W));
-  const rows = Math.max(1, Math.floor(h / CELL_H));
+  const grid = discardGrid(w, h, discardPool.length, compact);
   const current = state.players.find((p) => p.seat === state.currentSeat);
 
   const lastDiscardId = discardPool[discardPool.length - 1]?.id;
@@ -343,10 +378,10 @@ function DiscardArea({ state, wallBreak }: { state: GameState; wallBreak?: numbe
       <WallFrame liveCount={wall.live.length} deadCount={wall.dead.length} wallBreak={wallBreak}>
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
-            <div key={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, cols, rows, w, h)}>
+            <div key={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, w, h)}>
               <Tile
                 tile={tile}
-                size={DISCARD_TILE}
+                size={Math.round(DISCARD_TILE * grid.scale)}
                 faceDown={!revealTile(tile.id)}
                 highlight={tile.id === lastDiscardId ? 'red' : undefined}
               />
