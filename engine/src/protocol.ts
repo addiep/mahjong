@@ -19,7 +19,7 @@
 import type { GameState, ClaimDecision, DeclaredMeld, SeatIndex, PayingSystem } from './game-state.js';
 import type { Tile, TileId } from './tiles.js';
 import type { ScoreResult, ExposedMeldScoreResult } from './scoring.js';
-import type { BonusScoreResult } from './flower-scoring.js';
+import type { Wind } from './tiles.js';
 import type { SettlementResult } from './settlement.js';
 
 /** A human player occupying a seat in the waiting room. */
@@ -76,19 +76,26 @@ export interface WinnerHandPayload {
   readonly winningTileId: TileId | null;
 }
 
-export interface PlayerBonusPayload {
-  readonly name:      string;
-  readonly seat:      SeatIndex;
-  readonly bonus:     BonusScoreResult;
-  /** Full hand score for non-winners (melds + concealed pungs); null for the winner. */
-  readonly meldScore: ExposedMeldScoreResult | null;
+/** One player's hand, shown to everybody once the hand is over. */
+export interface PlayerHandPayload {
+  readonly name:       string;
+  readonly seat:       SeatIndex;
+  readonly seatWind:   Wind;
+  readonly concealed:  readonly Tile[];
+  readonly melds:      readonly DeclaredMeld[];
+  readonly bonusTiles: readonly Tile[];
+  /** The hand scored as a non-winner's; the winner's score is `result` instead. */
+  readonly score:      ExposedMeldScoreResult;
 }
 
 export interface HandScorePayload {
   readonly winnerName:     string | null;
   /** null on a draw, or if scoring threw (see game-session.ts computeHandScore). */
   readonly result:         ScoreResult | null;
-  readonly playerBonuses:  readonly PlayerBonusPayload[];
+  /** Null on a draw. */
+  readonly winnerSeat:     SeatIndex | null;
+  /** Every seat's hand, in seat order. Sent on a draw too. */
+  readonly hands:          readonly PlayerHandPayload[];
   /** Winner's full hand for display; null on a draw. */
   readonly winnerHand:     WinnerHandPayload | null;
   /** Authoritative running totals, one per seat, accumulated for the whole session. */

@@ -85,9 +85,12 @@ export interface ScoreLine { readonly label: string; readonly points: number; }
 /** One doubling line in the breakdown (doublings = number of ×2 multipliers). */
 export interface DoublingLine { readonly label: string; readonly doublings: number; }
 
-/** One set (or the pair) of the winning hand, as the scorer read it. */
+/**
+ * One set (or pair) of a hand, as the scorer read it. 'loose' is a non-winner's
+ * tiles that belong to no scoring set.
+ */
 export interface ScoredGroup {
-  readonly kind:      'pung' | 'kong' | 'chow' | 'pair';
+  readonly kind:      'pung' | 'kong' | 'chow' | 'pair' | 'loose';
   /** False for melds laid down in play and for a pung completed by a claimed tile. */
   readonly concealed: boolean;
   readonly tiles:     readonly Tile[];
@@ -825,6 +828,8 @@ export interface ExposedMeldScoreResult {
   readonly doublings:     number;
   readonly lines:         readonly ScoreLine[];
   readonly doublingLines: readonly DoublingLine[];
+  /** Declared melds, then concealed sets and scoring pairs, then loose tiles. */
+  readonly groups:        readonly ScoredGroup[];
 }
 
 export function scoreExposedMelds(
@@ -853,6 +858,14 @@ export function scoreExposedMelds(
     }
   }
 
+  const groups: ScoredGroup[] = melds.map(declaredToGroup);
+  const grouped = new Set<Tile>();
+  const addConcealedGroup = (kind: ScoredGroup['kind'], key: string) => {
+    const tiles = (concealedTiles ?? []).filter(t => tileKey(t) === key);
+    for (const t of tiles) grouped.add(t);
+    groups.push({ kind, concealed: true, tiles });
+  };
+
   // ── Concealed pungs / scoring pairs from unmelded hand tiles ──
   let concealedHonourPungCount = 0;
   let concealedRoundWindPungCount = 0;
@@ -866,6 +879,7 @@ export function scoreExposedMelds(
     for (const { tile, count } of counts.values()) {
       if (count >= 3) {
         const kind: 'pung' | 'kong' = count >= 4 ? 'kong' : 'pung';
+        addConcealedGroup(kind, tileKey(tile));
         const pseudo: ScoreGroup = { kind, concealed: true, tiles: Array.from({ length: count }, () => tile) };
         const pts = meldBasePoints(pseudo, cfg);
         if (pts > 0) {
@@ -886,6 +900,7 @@ export function scoreExposedMelds(
         ) {
           scoreLines.push({ label: `scoring pair of ${tileLabel(tile)}`, points: cfg.scoringPair });
           base += cfg.scoringPair;
+          addConcealedGroup('pair', tileKey(tile));
         }
       }
     }
@@ -932,5 +947,7 @@ export function scoreExposedMelds(
 
   // No base points means nothing to double; avoid returning a doubled zero.
   const total = base === 0 ? 0 : base * Math.pow(2, doublings);
-  return { total, basePoints: base, doublings, lines: scoreLines, doublingLines: dblLines };
+  const loose = (concealedTiles ?? []).filter(t => !grouped.has(t));
+  if (loose.length > 0) groups.push({ kind: 'loose', concealed: true, tiles: loose });
+  return { total, basePoints: base, doublings, lines: scoreLines, doublingLines: dblLines, groups };
 }

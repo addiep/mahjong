@@ -125,7 +125,8 @@ export function useOnlineGame(
       setOnlineHandScore({
         winnerName:   payload.winnerName,
         result:       payload.result,
-        playerBonuses: [...payload.playerBonuses],
+        winnerSeat:   payload.winnerSeat,
+        hands:        payload.hands,
         winnerHand:   payload.winnerHand,
         // Todo F: computed server-side (only the server sees every loser's real
         // concealed tiles, so only it can work out the loser-to-loser leg).

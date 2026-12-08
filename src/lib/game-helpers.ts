@@ -19,8 +19,9 @@ import {
   type Dragon,
   type ScoreResult,
   type SettlementResult,
+  type PlayerHandPayload,
 } from '@mahjong/engine';
-import type { PlayerBonusInfo, WinnerHandInfo } from '../components/ScorePanel';
+import type { WinnerHandInfo } from '../components/ScorePanel';
 
 // --- Tile sort helpers -----
 
@@ -101,7 +102,8 @@ export const SEAT_NAMES = ['East', 'South', 'West', 'North'] as const;
 export interface HandScoreInfo {
   winnerName: string | null;
   result: ScoreResult | null;
-  playerBonuses: PlayerBonusInfo[];
+  winnerSeat: SeatIndex | null;
+  hands: readonly PlayerHandPayload[];
   /** Winner's full hand for display; null on a draw. */
   winnerHand: WinnerHandInfo | null;
   /**

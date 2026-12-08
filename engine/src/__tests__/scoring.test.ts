@@ -459,3 +459,12 @@ describe('scoreWinningHand — groups', () => {
   });
 });
 
+describe('scoreExposedMelds — groups', () => {
+  it('lists declared melds, then concealed sets and scoring pairs, then loose tiles', () => {
+    const concealed = [B(1), ...D3('red'), ...Wp('south'), B(4), C(7), C(7)];
+    const r = scoreExposedMelds([dm('chow', [O(1), O(2), O(3)])], [], undefined, 'south' as Wind, concealed);
+    expect(r.groups.map(g => g.kind)).toEqual(['chow', 'pung', 'pair', 'loose']);
+    expect(r.groups[3]!.tiles).toHaveLength(4); // B1, B4 and the non-scoring pair of C7
+  });
+});
+

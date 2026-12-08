@@ -145,7 +145,9 @@ export function App() {
           <ScorePanel
             winnerName={online.onlineHandScore.winnerName}
             result={online.onlineHandScore.result}
-            playerBonuses={online.onlineHandScore.playerBonuses}
+            winnerSeat={online.onlineHandScore.winnerSeat}
+            hands={online.onlineHandScore.hands}
+            viewerSeat={localSeat as SeatIndex}
             winnerHand={online.onlineHandScore.winnerHand}
             settlement={online.onlineHandScore.settlement}
             runningTotals={onlineState.players.map((p, i) => ({

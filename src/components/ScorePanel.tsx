@@ -1,29 +1,18 @@
 /**
  * Module 2.5 — Score Panel
  *
- * Shown at HAND_OVER. For a win: displays the winner's full hand (tiles +
- * declared melds + bonus tiles), the hand score breakdown, non-winners'
- * hand scores (exposed melds + concealed pungs) and running totals. Bonus-tile
- * points are inside each hand score, so they have no section of their own. For a draw: shows "Draw" with no score
- * breakdown and unchanged totals.
- *
- * Playtesting round 3 (2026-06-18):
- *  - winnerHand prop: winner's tiles rendered at the top of the overlay.
- *
- * Scoring fixes (2026-06-19):
- *  - Section renamed from 'Exposed melds' to 'Other players\' hands'.
- *
- * Todo F (2026-07-09):
- *  - `settlement` prop: under the traditional paying system, a "Settlement"
- *    section lists every payment (who pays whom, and where East's doubling
- *    applied) followed by each seat's net change. Absent under the default
- *    'pool' system and on a draw, where the panel renders exactly as before.
+ * Shown at HAND_OVER. Every player's hand is shown, one block each: the winner
+ * first with the full score breakdown, then the others in seat order with a
+ * one-line summary of their points. Bonus-tile points are inside each hand
+ * score. Settlement (traditional paying only) and running totals follow. On a
+ * draw the hands are shown without points and the totals are unchanged.
  */
 import type {
   ScoreResult,
-  BonusScoreResult,
   SeatIndex,
   ExposedMeldScoreResult,
+  PlayerHandPayload,
+  ScoredGroup,
   SettlementResult,
   Tile as TileData,
   DeclaredMeld,
@@ -46,18 +35,13 @@ export interface WinnerHandInfo {
   readonly winningTileId: TileId | null;
 }
 
-export interface PlayerBonusInfo {
-  name: string;
-  seat: SeatIndex;
-  bonus: BonusScoreResult;
-  /** Full hand score for non-winners (melds + concealed pungs); null for the winner. */
-  meldScore: ExposedMeldScoreResult | null;
-}
-
 export interface ScorePanelProps {
   winnerName: string | null;
   result: ScoreResult | null;
-  playerBonuses: PlayerBonusInfo[];
+  winnerSeat: SeatIndex | null;
+  hands: readonly PlayerHandPayload[];
+  /** The seat of the player looking at the panel, marked "(you)". */
+  viewerSeat: SeatIndex;
   /** Indexed by seat: runningTotals[seat] is that seat's player. */
   runningTotals: { name: string; total: number }[];
   /** Winner's hand tiles for display; null for a draw. */
@@ -70,12 +54,20 @@ export interface ScorePanelProps {
   onNewHand: () => void;
 }
 
-// ─── Winning hand layout ──────────────────────────────────────────────────────
+// ─── Hand layout ──────────────────────────────────────────────────────
 
 interface DisplayGroup {
   readonly tiles: readonly TileData[];
   /** Tile shown face down to mark a concealed pung or kong. */
   readonly faceDownId: TileId | null;
+}
+
+function displayGroup(g: ScoredGroup, winningTileId: TileId | null): DisplayGroup {
+  const tiles = [...g.tiles].sort(compareTiles);
+  const markConcealed = g.concealed && (g.kind === 'pung' || g.kind === 'kong');
+  // Never hide the winning tile: it stays visible with its gold border.
+  const hidden = markConcealed ? tiles.find(t => t.id !== winningTileId) : undefined;
+  return { tiles, faceDownId: hidden?.id ?? null };
 }
 
 /**
@@ -84,13 +76,7 @@ interface DisplayGroup {
  */
 function winnerGroups(hand: WinnerHandInfo, result: ScoreResult | null): DisplayGroup[] {
   if (result && result.groups.length > 0) {
-    return result.groups.map(g => {
-      const tiles = [...g.tiles].sort(compareTiles);
-      const markConcealed = g.concealed && (g.kind === 'pung' || g.kind === 'kong');
-      // Never hide the winning tile: it stays visible with its gold border.
-      const hidden = markConcealed ? tiles.find(t => t.id !== hand.winningTileId) : undefined;
-      return { tiles, faceDownId: hidden?.id ?? null };
-    });
+    return result.groups.map(g => displayGroup(g, hand.winningTileId));
   }
   const melds = hand.melds.map(m => ({
     tiles: m.tiles,
@@ -101,6 +87,46 @@ function winnerGroups(hand: WinnerHandInfo, result: ScoreResult | null): Display
     : melds;
 }
 
+/** One line saying where a non-winner's points and doublings came from. */
+function summary(score: ExposedMeldScoreResult): string {
+  if (score.lines.length === 0) return 'Nothing scoring.';
+  const points = score.lines.map(l => `${l.label} ${l.points}`);
+  const doubles = score.doublingLines.map(d => `×${Math.pow(2, d.doublings)} ${d.label}`);
+  const text = [...points, ...doubles].join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function HandTiles({ groups, bonusTiles, winningTileId }: {
+  groups: readonly DisplayGroup[];
+  bonusTiles: readonly TileData[];
+  winningTileId: TileId | null;
+}) {
+  return (
+    <div className={styles.handTiles}>
+      {groups.map((group, i) => (
+        <div key={i} className={styles.meld}>
+          {group.tiles.map((tile) => (
+            <TileView
+              key={tile.id}
+              tile={tile}
+              size={TILE_SIZE}
+              faceDown={tile.id === group.faceDownId}
+              highlight={tile.id === winningTileId ? 'gold' : undefined}
+            />
+          ))}
+        </div>
+      ))}
+      {bonusTiles.length > 0 && (
+        <div className={`${styles.meld} ${styles.bonusGroup}`}>
+          {bonusTiles.map((tile) => (
+            <TileView key={tile.id} tile={tile} size={TILE_SIZE - 4} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const TILE_SIZE = 40;
@@ -108,7 +134,9 @@ const TILE_SIZE = 40;
 export function ScorePanel({
   winnerName,
   result,
-  playerBonuses,
+  winnerSeat,
+  hands,
+  viewerSeat,
   runningTotals,
   winnerHand,
   settlement,
@@ -116,8 +144,18 @@ export function ScorePanel({
 }: ScorePanelProps) {
   const isDraw = winnerName === null && result === null;
 
-  const nonWinnersWithScore = playerBonuses.filter(
-    pb => pb.meldScore !== null && pb.meldScore.total > 0,
+  const winner = hands.find(h => h.seat === winnerSeat);
+  const others = hands.filter(h => h.seat !== winnerSeat);
+
+  const heading = (h: PlayerHandPayload, points: number | null, isWinner = false) => (
+    <div className={styles.handHeading}>
+      <span>
+        <strong>{h.name}</strong>
+        {h.seat === viewerSeat ? ' (you)' : ''}
+        <span className={styles.wind}> {h.seatWind}{isWinner ? ' · winner' : ''}</span>
+      </span>
+      {points !== null && <strong>{points} pts</strong>}
+    </div>
   );
 
   // Seat -> display name. runningTotals is indexed by seat (both call sites
@@ -141,35 +179,15 @@ export function ScorePanel({
           <p className={styles.drawNote}>No winner this hand. Scores are unchanged.</p>
         )}
 
-        {/* ── Winner's hand display ── */}
+        {/* ── Winner: hand and full breakdown ── */}
         {winnerHand && (
-          <div className={styles.winnerHandSection}>
-            <div className={styles.winnerHandTiles}>
-              {winnerGroups(winnerHand, result).map((group, i) => (
-                <div key={i} className={styles.winnerMeld}>
-                  {group.tiles.map((tile) => (
-                    <TileView
-                      key={tile.id}
-                      tile={tile}
-                      size={TILE_SIZE}
-                      faceDown={tile.id === group.faceDownId}
-                      highlight={tile.id === winnerHand.winningTileId ? 'gold' : undefined}
-                    />
-                  ))}
-                </div>
-              ))}
-              {/* Bonus tiles */}
-              {winnerHand.bonusTiles.length > 0 && (
-                <div className={`${styles.winnerMeld} ${styles.winnerBonus}`}>
-                  {winnerHand.bonusTiles.map((tile) => (
-                    <TileView key={tile.id} tile={tile} size={TILE_SIZE - 4} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
+          <div className={`${styles.handBlock} ${styles.winnerBlock}`}>
+            {winner && heading(winner, result?.total ?? null, true)}
+            <HandTiles
+              groups={winnerGroups(winnerHand, result)}
+              bonusTiles={winnerHand.bonusTiles}
+              winningTileId={winnerHand.winningTileId}
+            />
         {/* ── Winning hand score breakdown ── */}
         {result && (
           <div className={styles.handScore}>
@@ -220,23 +238,21 @@ export function ScorePanel({
             </div>
           </div>
         )}
-
-        {/* ── Non-winner hand scores ── */}
-        {nonWinnersWithScore.length > 0 && (
-          <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>Other players' hands</h3>
-            <table className={styles.table}>
-              <tbody>
-                {nonWinnersWithScore.map(pb => (
-                  <tr key={pb.seat}>
-                    <td className={styles.labelCell}>{pb.name}</td>
-                    <td className={styles.numCell}>{pb.meldScore!.total} pts</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         )}
+
+        {/* ── Everyone else (all four on a draw) ── */}
+        {others.map(h => (
+          <div key={h.seat} className={styles.handBlock}>
+            {heading(h, isDraw ? null : h.score.total)}
+            <HandTiles
+              groups={h.score.groups.map(g => displayGroup(g, null))}
+              bonusTiles={h.bonusTiles}
+              winningTileId={null}
+            />
+            {!isDraw && <div className={styles.summary}>{summary(h.score)}</div>}
+          </div>
+        ))}
 
         {/* ── Settlement (Todo F: traditional paying system only) ── */}
         {settlement && (

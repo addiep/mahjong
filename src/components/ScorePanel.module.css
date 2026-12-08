@@ -14,7 +14,8 @@
   border-radius: 10px;
   padding: 24px 28px;
   min-width: 320px;
-  max-width: min(92vw, 600px);
+  width: min(92vw, 760px);
+  box-sizing: border-box;
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
@@ -27,25 +28,41 @@
   color: #f0c060;
 }
 
-/* ── Winner's hand display ── */
+/* ── One block per player's hand ── */
 
-.winnerHandSection {
-  margin-bottom: 18px;
-}
-
-.winnerHandTiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-end;
+.handBlock {
   background: rgba(0, 0, 0, 0.25);
   border: 1px solid #3a3020;
   border-radius: 8px;
   padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.winnerBlock {
+  border-color: #f0c060;
+}
+
+.handHeading {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.wind {
+  color: #b0a890;
+  text-transform: capitalize;
+}
+
+.handTiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
 }
 
 /* Each meld/group separated by a faint divider */
-.winnerMeld {
+.meld {
   display: flex;
   gap: 2px;
   align-items: flex-end;
@@ -53,14 +70,20 @@
   border-right: 1px solid #3a3020;
 }
 
-.winnerMeld:last-child {
+.meld:last-child {
   border-right: none;
   padding-right: 0;
 }
 
 /* Bonus tiles slightly smaller and dimmer */
-.winnerBonus {
+.bonusGroup {
   opacity: 0.75;
+}
+
+.summary {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: #b0a890;
 }
 
 /* ── Winning hand score ── */
@@ -77,7 +100,7 @@
 }
 
 .handScore {
-  margin-bottom: 16px;
+  margin-top: 10px;
 }
 
 .table {

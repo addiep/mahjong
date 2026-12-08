@@ -51,7 +51,6 @@ import {
   isDragon,
   isWinningHand,
   scoreWinningHand,
-  scoreBonusTiles,
   scoreExposedMelds,
   settleScores,
   TRADITIONAL_STARTING_STAKE,
@@ -195,15 +194,13 @@ function placeholder(idx: number): Tile {
  * Returns a copy of `state` safe to send to the client at `revealSeat`.
  *
  *  - `revealSeat`'s own concealed tiles are sent in full.
- *  - At HAND_OVER, the winner's tiles are also sent in full so the client can
- *    compute the hand score and display the winning hand.
+ *  - At HAND_OVER every seat's tiles are sent in full: all hands are shown.
  *  - Every other seat's concealed tiles are replaced with placeholder tiles of
  *    the same count (Board renders them face-down).
  *  - The private discardLog is stripped entirely.
  */
 function filterStateForSeat(state: GameState, revealSeat: number, revealAll = false): GameState {
   const isHandOver = state.phase === 'HAND_OVER';
-  const winnerSeat = state.handResult?.winnerSeat ?? -1;
 
   return {
     ...state,
@@ -216,7 +213,7 @@ function filterStateForSeat(state: GameState, revealSeat: number, revealAll = fa
       // of spoiling hidden information for whoever turns it on.
       if (revealAll)                      return p;
       if (i === revealSeat)               return p;  // own seat: full tiles
-      if (isHandOver && i === winnerSeat)  return p;  // winner at HAND_OVER: revealed
+      if (isHandOver)                     return p;  // hand over: everyone revealed
       return { ...p, concealed: p.concealed.map((_, idx) => placeholder(idx)) };
     }),
   };
@@ -241,12 +238,25 @@ function filterStateForSeat(state: GameState, revealSeat: number, revealAll = fa
 function computeHandScore(state: GameState, runningTotals: number[]): HandScorePayload {
   const hr = state.handResult;
 
+  // Every player's real concealed tiles are available here (unfiltered state),
+  // so every hand is scored and shown the same way for everyone.
+  const hands: HandScorePayload['hands'] = state.players.map(p => ({
+    name:       p.name,
+    seat:       p.seat,
+    seatWind:   p.seatWind,
+    concealed:  p.concealed,
+    melds:      p.melds,
+    bonusTiles: p.bonusTiles,
+    score: scoreExposedMelds(p.melds, p.bonusTiles, undefined, p.seatWind, p.concealed, state.prevailingWind),
+  }));
+
   if (!hr || hr.reason === 'draw') {
     // A draw settles nothing, under either paying system.
     return {
       winnerName: null,
       result: null,
-      playerBonuses: [],
+      winnerSeat: null,
+      hands,
       winnerHand: null,
       runningTotals: [...runningTotals],
       settlement: null,
@@ -301,32 +311,15 @@ function computeHandScore(state: GameState, runningTotals: number[]): HandScoreP
       }
     : null;
 
-  // Every player's real concealed tiles are available here (unfiltered state),
-  // so -- unlike the old client-side calculation -- every non-winner's
-  // concealed pungs/pairs are scored the same way for everyone.
-  const playerBonuses: HandScorePayload['playerBonuses'] = state.players.map(p => ({
-    name:  p.name,
-    seat:  p.seat,
-    bonus: scoreBonusTiles(p.bonusTiles),
-    meldScore: p.seat !== hr.winnerSeat
-      ? scoreExposedMelds(p.melds, p.bonusTiles, undefined, p.seatWind, p.concealed, state.prevailingWind)
-      : null,
-  }));
-
   // Each seat's hand score for this hand. Identical under both paying systems
   // -- `payingSystem` decides how these move between players, not how they are
   // earned. Extracted from the running-total loop so settleScores can take it.
   //
-  // Bonus tiles (2026-07-10): `result.total` and `meldScore.total` already
-  // include each player's own flower/season points, folded into base and
-  // doubled like everything else (Module 1.8). `playerBonuses[i].bonus` is
-  // display-only now (the score panel's "Bonus tiles" breakdown) -- adding
-  // its `.points` here again would double-count what's already inside
-  // `result`/`meldScore`. See flower-scoring.ts's module doc for the history.
+  // Bonus tiles (2026-07-10): both totals already include each player's own
+  // flower/season points, so nothing is added for them here.
   const handScores = state.players.map((_p, i) => {
-    const pb = playerBonuses[i];
     const handPts = i === hr.winnerSeat && result ? result.total : 0;
-    const meldPts = i !== hr.winnerSeat ? (pb?.meldScore?.total ?? 0) : 0;
+    const meldPts = i !== hr.winnerSeat ? (hands[i]?.score.total ?? 0) : 0;
     return handPts + meldPts;
   });
 
@@ -360,7 +353,8 @@ function computeHandScore(state: GameState, runningTotals: number[]): HandScoreP
   return {
     winnerName: hr.winnerSeat !== null ? (state.players[hr.winnerSeat]?.name ?? null) : null,
     result,
-    playerBonuses,
+    winnerSeat: hr.winnerSeat,
+    hands,
     winnerHand,
     runningTotals: [...runningTotals],
     settlement,
