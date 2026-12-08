@@ -1,5 +1,5 @@
 /**
- * Pure helpers shared by the local and online game hooks.
+ * Pure helpers used by the app shell and the game hook.
  *
  * Extracted from App.tsx in the Todo G refactor (2026-07-02). Everything here
  * is stateless: no React, no side effects. Behaviour is unchanged -- these
@@ -7,13 +7,10 @@
  */
 
 import {
-  buildWall,
-  createGameState,
   isSuited, isWind, isDragon,
   tileKey,
   adviseSeat,
   type GameState,
-  type GameConfig,
   type SeatIndex,
   type TileId,
   type Tile,
@@ -81,8 +78,7 @@ export function getAddKongOptions(state: GameState): { tileId: TileId; label: st
  * tile kinds with all four copies already sitting in the current player's
  * concealed hand (not an existing exposed pung -- see getAddKongOptions for
  * that case). Added for the external codebase review (finding 1, 2026-07-09):
- * there was previously no UI path to DECLARE_CONCEALED_KONG at all, in either
- * local or online play.
+ * there was previously no UI path to DECLARE_CONCEALED_KONG at all.
  */
 export function getConcealedKongOptions(state: GameState): { tileId: TileId; label: string }[] {
   const player = state.players[state.currentSeat];
@@ -100,30 +96,6 @@ export function getConcealedKongOptions(state: GameState): { tileId: TileId; lab
     }
   }
   return options;
-}
-
-// --- Game initialisation (local pass-and-play) -----
-
-// Fixed roster of local-play display names, indexed by a stable "identity"
-// slot (0..playerCount-1) -- NOT by seat/wind, which rotates hand to hand
-// (Todo A / issue 3 fix, 2026-07-02). Identity 0 is the default local seat;
-// identities playerCount-aiSeats..playerCount-1 are AI, matching the
-// GameSetup convention ("human is seat 0; AI take the last seats") for the
-// very first hand of a session.
-export const ROSTER_NAMES = ['Alice', 'Bob', 'Carol', 'Dan'];
-
-const WIND_CYCLE: readonly Wind[] = ['east', 'south', 'west', 'north'];
-
-/** Next wind in rotation order, wrapping within the first `playerCount` winds. */
-export function nextWind(w: Wind, playerCount: number): Wind {
-  const cycle = WIND_CYCLE.slice(0, playerCount);
-  const i = cycle.indexOf(w);
-  return cycle[(i + 1) % cycle.length] ?? 'east';
-}
-
-export function makeInitialState(config: GameConfig, names: string[], roundWind: Wind): GameState {
-  const deal = buildWall(config.playerCount, config.deadWall ?? false);
-  return { ...createGameState(config, deal, names), prevailingWind: roundWind };
 }
 
 // --- Shared view bits -----
@@ -145,7 +117,7 @@ export interface HandScoreInfo {
 }
 
 /**
- * The Hint button's message (shared by the local and online handlers): the
+ * The Hint button's message : the
  * AI's plan for this seat, its suggested discard, and the Module 4.7
  * special-hand nudge (name only). Callers guard the phase/turn first.
  */

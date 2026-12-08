@@ -4,14 +4,10 @@ Hong Kong / Cantonese Mahjong web app built with React and TypeScript.
 
 ## Overview
 
-A fully rule-compliant implementation of Hong Kong Mahjong for 3 or 4 players. It runs
-in two modes:
-
-- **Local pass-and-play**: all hands on one screen, playable in the browser with no server.
-- **Online multiplayer**: an authoritative Node.js + Socket.io server that runs the shared
-  engine, validates every action, and broadcasts a per-seat filtered view to each client.
-  Empty seats are filled by the built-in heuristic AI. The live game runs at
-  https://mj.adamsmith.cv.
+A fully rule-compliant implementation of Hong Kong Mahjong for 3 or 4 players, played
+online: an authoritative Node.js + Socket.io server runs the shared engine, validates every
+action, and broadcasts a per-seat filtered view to each client. Empty seats are filled by
+the built-in heuristic AI. The live game runs at https://mj.adamsmith.cv.
 
 The rule-based AI opponents and a live opponent-modelling (inference) read-out are both
 built in. The AI plays a fixed heuristic strategy (no machine learning) and can also drive a
@@ -27,10 +23,9 @@ mahjong/
               engine. Imported by both the React app and the Node server.
 
   src/        React + TypeScript front end. Board layout, custom-SVG tiles,
-              interactive player hand, action bar, score panel, game setup, and
-              the online lobby.
+              interactive player hand, action bar, score panel, and the lobby.
 
-  server/     Node.js + Socket.io authoritative server for online play. Lobby,
+  server/     Node.js + Socket.io authoritative server. Lobby,
               per-seat state filtering, reconnection, and the game-session loop.
 ```
 
@@ -51,13 +46,6 @@ are not part of this repository.
 
 Requires Node.js 20+.
 
-Local pass-and-play (no server):
-
-```
-npm install
-npm run dev            # Vite dev server (defaults to http://localhost:5173)
-```
-
 Engine tests and type-checking:
 
 ```
@@ -67,7 +55,7 @@ npm test               # vitest suite
 npm run typecheck      # both tsconfig projects (source + tests)
 ```
 
-Online mode (client + server locally):
+Running locally (client + server):
 
 ```
 # Terminal 1 - server
@@ -76,7 +64,7 @@ npm install
 GAME_PASSWORD=secret npm run dev      # tsx watch, listens on :3000
 
 # Terminal 2 - client, pointed at the local server
-VITE_ONLINE=true VITE_SERVER_URL=http://localhost:3000 npm run dev
+VITE_SERVER_URL=http://localhost:3000 npm run dev
 ```
 
 ## Environment Variables
@@ -93,8 +81,7 @@ Set these for the server (see `.env.example`):
 
 Client build-time variables:
 
-- `VITE_ONLINE=true`: build the client in online mode (baked in by the Docker builder stage).
-- `VITE_SERVER_URL`: server URL for local online development.
+- `VITE_SERVER_URL`: server URL for local development.
 
 ## Deployment
 

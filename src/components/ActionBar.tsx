@@ -156,7 +156,7 @@ export function ActionBar({ state, onClaim, humanSeats }: ActionBarProps) {
     if (!claimer) return null;
 
     // Only show this ActionBar if the player can actually win on the robbed tile.
-    // Non-winning seats are handled by the local auto-advance (local mode) or the
+    // Non-winning seats are handled by the
     // online ROBBING_KONG auto-pass useEffect in App.tsx (online mode).
     // Without this guard, a player who clicks "Mah Jong" with a non-winning hand
     // causes the engine to throw, crashing the GameRunner and freezing the game.

@@ -12,7 +12,7 @@ import { speak } from '../lib/speech';
  * read aloud via the Web Speech API (see lib/speech.ts). speakEnabled is
  * read from a ref that is refreshed every render, rather than closed over
  * directly by logEvent -- logEvent is called from effects elsewhere
- * (useLocalGame / useOnlineGame) that deliberately omit it from their
+ * (useOnlineGame) that deliberately omit it from their
  * dependency arrays, so a plain closure could read a stale toggle value
  * until the next state-triggered re-run. The ref is a stable object across
  * renders, so every copy of logEvent -- however stale its own closure --

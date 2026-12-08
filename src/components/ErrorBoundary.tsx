@@ -8,7 +8,7 @@
  * Deliberately narrow: it only catches errors thrown during render/commit of
  * its children (React's error boundary contract), not errors in event
  * handlers or async code -- those are already caught individually at their
- * call sites (see the try/catch blocks in useLocalGame.ts's dispatch calls).
+ * call sites.
  */
 
 import { Component, type ReactNode } from 'react';
