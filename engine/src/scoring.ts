@@ -85,6 +85,14 @@ export interface ScoreLine { readonly label: string; readonly points: number; }
 /** One doubling line in the breakdown (doublings = number of ×2 multipliers). */
 export interface DoublingLine { readonly label: string; readonly doublings: number; }
 
+/** One set (or the pair) of the winning hand, as the scorer read it. */
+export interface ScoredGroup {
+  readonly kind:      'pung' | 'kong' | 'chow' | 'pair';
+  /** False for melds laid down in play and for a pung completed by a claimed tile. */
+  readonly concealed: boolean;
+  readonly tiles:     readonly Tile[];
+}
+
 export interface ScoreResult {
   /** Final score after doublings, special-hand override, and the limit cap. */
   readonly total:        number;
@@ -102,6 +110,11 @@ export interface ScoreResult {
   readonly doublingLines: readonly DoublingLine[];
   /** Number of flowers + seasons (flat 4-per-tile points are Module 1.9's responsibility). */
   readonly bonusTileCount: number;
+  /**
+   * The sets and pair behind this score: declared melds first, pair last, the
+   * same order as `lines`. Empty for hands with no sets (e.g. seven pairs).
+   */
+  readonly groups: readonly ScoredGroup[];
 }
 
 // ─── Internal group model ────────────────────────────────────────
@@ -146,6 +159,14 @@ function buildFullHand(
     groups.push({ kind: m.kind, concealed, tiles: m.tiles });
   }
   return { groups, pair: reading.pair };
+}
+
+function scoredGroups(hand: FullHand | null): ScoredGroup[] {
+  if (!hand) return [];
+  return [
+    ...hand.groups,
+    { kind: 'pair' as const, concealed: true, tiles: hand.pair },
+  ];
 }
 
 // ─── Tile helpers ───────────────────────────────────────────────
@@ -719,15 +740,20 @@ export function scoreWinningHand(
 
   // ── Normal scoring over every reading ──
   let best: NormalScore | null = null;
+  let bestHand: FullHand | null = null;
+  const specialHands = new Map<SpecialHit, FullHand>();
   const specials: SpecialHit[] = [];
   const readings = meldsNeeded >= 0 ? decomposeStandard(input.concealed, meldsNeeded) : [];
   for (const reading of readings) {
     const hand = buildFullHand(reading, input.declaredMelds, input.winningTile, exposeWinningMeld);
     const s = scoreNormalReading(hand, input, cfg);
-    if (!best || s.total > best.total) best = s;
+    if (!best || s.total > best.total) { best = s; bestHand = hand; }
 
     // Group-based special hands depend on the reading, so test them here.
-    specials.push(...detectGroupSpecials(hand, input, cfg));
+    for (const hit of detectGroupSpecials(hand, input, cfg)) {
+      specialHands.set(hit, hand);
+      specials.push(hit);
+    }
   }
 
   // ── Special / limit hands ──
@@ -763,6 +789,7 @@ export function scoreWinningHand(
       lines:         [],
       doublingLines: [],
       bonusTileCount,
+      groups:        scoredGroups(specialHands.get(bestSpecial) ?? bestHand),
     };
   }
 
@@ -776,6 +803,7 @@ export function scoreWinningHand(
     lines:         best ? best.lines : [],
     doublingLines: best ? best.doublingLines : [],
     bonusTileCount,
+    groups:        scoredGroups(bestHand),
   };
 }
 

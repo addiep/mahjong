@@ -438,3 +438,24 @@ describe('scoreExposedMelds — flower/season points fold into base like a pung'
     expect(r.total).toBe(128); // 16 × 8
   });
 });
+
+// ─── Winning hand groups, for display ────────────────────────────────────────
+
+describe('scoreWinningHand — groups', () => {
+  const concealed = [...x3(O, 8), ...x3(B, 9), B(7), B(7)];
+  const declaredMelds = [dm('pung', x3(B, 8)), dm('pung', x3(C, 3))];
+  const shape = (r: ReturnType<typeof score>) => r.groups.map(g => `${g.kind}:${g.concealed ? 'c' : 'e'}`);
+
+  it('splits the hand into the scored sets, pair last, exposing a pung won by discard', () => {
+    const r = score({ concealed, declaredMelds, winningTile: concealed[0]!, wonByDiscard: true });
+    expect(shape(r).slice(0, 2)).toEqual(['pung:e', 'pung:e']);
+    expect(shape(r).slice(2, 4).sort()).toEqual(['pung:c', 'pung:e']);
+    expect(shape(r)[4]).toBe('pair:c');
+  });
+
+  it('keeps that pung concealed when the winning tile was self-drawn', () => {
+    const r = score({ concealed, declaredMelds, winningTile: concealed[0]! });
+    expect(shape(r)).toEqual(['pung:e', 'pung:e', 'pung:c', 'pung:c', 'pair:c']);
+  });
+});
+

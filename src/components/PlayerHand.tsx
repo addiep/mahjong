@@ -55,6 +55,11 @@ function compareKey(a: [number, number, number], b: [number, number, number]): n
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
+/** Suit then value, then winds, then dragons. */
+export function compareTiles(a: Tile, b: Tile): number {
+  return compareKey(sortKey(a), sortKey(b));
+}
+
 interface DragState {
   readonly id: string;
   readonly from: number;

@@ -30,6 +30,7 @@ import type {
   TileId,
 } from '@mahjong/engine';
 import { Tile as TileView } from './Tile';
+import { compareTiles } from './PlayerHand';
 import styles from './ScorePanel.module.css';
 
 // ─── Exported interfaces ──────────────────────────────────────────────────────
@@ -67,6 +68,37 @@ export interface ScorePanelProps {
    */
   settlement?: SettlementResult | null;
   onNewHand: () => void;
+}
+
+// ─── Winning hand layout ──────────────────────────────────────────────────────
+
+interface DisplayGroup {
+  readonly tiles: readonly TileData[];
+  /** Tile shown face down to mark a concealed pung or kong. */
+  readonly faceDownId: TileId | null;
+}
+
+/**
+ * The winner's tiles split into the sets that were scored. Hands with no sets
+ * (seven pairs and the like) fall back to melds plus the rest in sorted order.
+ */
+function winnerGroups(hand: WinnerHandInfo, result: ScoreResult | null): DisplayGroup[] {
+  if (result && result.groups.length > 0) {
+    return result.groups.map(g => {
+      const tiles = [...g.tiles].sort(compareTiles);
+      const markConcealed = g.concealed && (g.kind === 'pung' || g.kind === 'kong');
+      // Never hide the winning tile: it stays visible with its gold border.
+      const hidden = markConcealed ? tiles.find(t => t.id !== hand.winningTileId) : undefined;
+      return { tiles, faceDownId: hidden?.id ?? null };
+    });
+  }
+  const melds = hand.melds.map(m => ({
+    tiles: m.tiles,
+    faceDownId: m.type === 'concealed_kong' ? m.tiles[0]?.id ?? null : null,
+  }));
+  return hand.concealed.length > 0
+    ? [...melds, { tiles: [...hand.concealed].sort(compareTiles), faceDownId: null }]
+    : melds;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -113,32 +145,19 @@ export function ScorePanel({
         {winnerHand && (
           <div className={styles.winnerHandSection}>
             <div className={styles.winnerHandTiles}>
-              {/* Declared melds first */}
-              {winnerHand.melds.map((meld, i) => (
+              {winnerGroups(winnerHand, result).map((group, i) => (
                 <div key={i} className={styles.winnerMeld}>
-                  {meld.tiles.map((tile) => (
+                  {group.tiles.map((tile) => (
                     <TileView
                       key={tile.id}
                       tile={tile}
                       size={TILE_SIZE}
+                      faceDown={tile.id === group.faceDownId}
                       highlight={tile.id === winnerHand.winningTileId ? 'gold' : undefined}
                     />
                   ))}
                 </div>
               ))}
-              {/* Concealed portion (face-up for everyone to see) */}
-              {winnerHand.concealed.length > 0 && (
-                <div className={styles.winnerMeld}>
-                  {winnerHand.concealed.map((tile) => (
-                    <TileView
-                      key={tile.id}
-                      tile={tile}
-                      size={TILE_SIZE}
-                      highlight={tile.id === winnerHand.winningTileId ? 'gold' : undefined}
-                    />
-                  ))}
-                </div>
-              )}
               {/* Bonus tiles */}
               {winnerHand.bonusTiles.length > 0 && (
                 <div className={`${styles.winnerMeld} ${styles.winnerBonus}`}>
