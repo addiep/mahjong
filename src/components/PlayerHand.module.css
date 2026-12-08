@@ -27,7 +27,7 @@
 .sortBtn:hover { color: var(--text); border-color: var(--accent); }
 
 /* Mah Jong self-draw button — prominently styled, pushed to the right end
-   of the toolbar so it sits well away from the Sort button. */
+   of the toolbar. */
 .mjBtn {
   margin-left: auto;
   background: #8B2000;
@@ -79,6 +79,15 @@
   z-index: 10;
   transition: none;
   filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+}
+
+/* The tile just picked up: a bright ring so it is easy to spot once sorted. */
+.isDrawn {
+  border-radius: 6px;
+  outline: 3px solid #ffd23f;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px 4px rgba(255, 210, 63, 0.75);
+  margin: 0 4px;
 }
 
 /* Slightly lift selected tile */

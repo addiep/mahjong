@@ -30,7 +30,7 @@ import type {
   TileId,
 } from '@mahjong/engine';
 import { Tile as TileView } from './Tile';
-import { compareTiles } from './PlayerHand';
+import { compareTiles } from '../lib/game-helpers';
 import styles from './ScorePanel.module.css';
 
 // ─── Exported interfaces ──────────────────────────────────────────────────────

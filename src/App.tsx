@@ -132,8 +132,6 @@ export function App() {
             onClaimResponse={online.handleOnlineClaimResponse}
             humanSeats={new Set([localSeat])}
             drawnTileId={onlineDrawnTileId}
-            savedOrder={online.onlineCurrentOrder}
-            onOrderChange={online.handleOnlineOrderChange}
             scores={online.onlineRunningTotals}
             inference={inferTable(onlineState)}
             wallBreak={onlineState.wallBreak}

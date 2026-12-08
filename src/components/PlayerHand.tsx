@@ -12,8 +12,7 @@
  *       pool (dy < -50px and more vertical than horizontal).
  *
  * 3. Mah Jong button — shown during DISCARDING when the hand is already
- *    complete (self-draw win). Calls onDeclareWin. Moved to the right end of
- *    the toolbar in playtesting round 2 to separate it from the Sort button.
+ *    complete (self-draw win). Asks for confirmation, then calls onDeclareWin.
  *
  * 4. Add Kong button — shown during DISCARDING when addKongOptions is non-empty
  *    (i.e. a drawn tile matches an existing exposed pung). Calls onAddKong with
@@ -26,39 +25,15 @@
  *    onConcealedKong with the tile ID. Distinct from Add Kong: this declares a
  *    brand-new kong rather than promoting an existing exposed pung.
  *
- * Order persistence: accepts savedOrder (restored IDs from a previous turn for
- * this seat) and onOrderChange (fires whenever the order changes) so App.tsx can
- * preserve each seat's arrangement across board rotations.
+ * Order: the hand sorts itself whenever its tiles change (see useHandOrder).
+ * The tile just drawn is ringed in gold.
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { Tile, TileId, Suit, Wind, Dragon } from '@mahjong/engine';
+import type { Tile, TileId } from '@mahjong/engine';
 import { Tile as TileView } from './Tile';
 import { useHandOrder } from '../hooks/useHandOrder';
 import styles from './PlayerHand.module.css';
-
-const SUIT_ORDER: Record<Suit, number> = { bamboo: 0, characters: 1, circles: 2 };
-const WIND_ORDER: Record<Wind, number> = { east: 0, south: 1, west: 2, north: 3 };
-const DRAGON_ORDER: Record<Dragon, number> = { red: 0, green: 1, white: 2 };
-
-/** Sort key: suits (by suit then value), then winds, then dragons. */
-function sortKey(t: Tile): [number, number, number] {
-  switch (t.category) {
-    case 'suited': return [0, SUIT_ORDER[t.suit], t.value];
-    case 'wind':   return [1, WIND_ORDER[t.wind], 0];
-    case 'dragon': return [2, DRAGON_ORDER[t.dragon], 0];
-    default:       return [3, 0, 0];
-  }
-}
-
-function compareKey(a: [number, number, number], b: [number, number, number]): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-}
-
-/** Suit then value, then winds, then dragons. */
-export function compareTiles(a: Tile, b: Tile): number {
-  return compareKey(sortKey(a), sortKey(b));
-}
 
 interface DragState {
   readonly id: string;
@@ -106,12 +81,8 @@ export interface PlayerHandProps {
   readonly concealedKongOptions?: readonly { tileId: TileId; label: string }[] | undefined;
   /** Called when the player clicks a Concealed Kong button. */
   readonly onConcealedKong?: ((tileId: TileId) => void) | undefined;
-  /** ID of the tile just drawn from the wall — shown with a gold border. */
+  /** ID of the tile just drawn from the wall — outlined in bright gold. */
   readonly drawnTileId?: TileId | null | undefined;
-  /** Saved display order from the player's previous turn (IDs). */
-  readonly savedOrder?: string[] | undefined;
-  /** Fires whenever the display order changes, for the caller to persist. */
-  readonly onOrderChange?: ((ids: string[]) => void) | undefined;
 }
 
 export function PlayerHand({
@@ -125,10 +96,8 @@ export function PlayerHand({
   concealedKongOptions,
   onConcealedKong,
   drawnTileId,
-  savedOrder,
-  onOrderChange,
 }: PlayerHandProps) {
-  const { ordered, setOrder, moveTile } = useHandOrder(tiles, savedOrder, onOrderChange);
+  const { ordered, moveTile } = useHandOrder(tiles);
   const rowRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [selectedId, setSelectedId] = useState<TileId | null>(null);
@@ -142,11 +111,6 @@ export function PlayerHand({
     setSelectedId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tilesSignature]);
-
-  const sortHand = () => {
-    const ids = [...ordered].sort((a, b) => compareKey(sortKey(a), sortKey(b))).map((t) => t.id);
-    setOrder(ids);
-  };
 
   const handleTap = (tileId: TileId) => {
     if (!isDiscarding) return;
@@ -232,14 +196,11 @@ export function PlayerHand({
 
   const hint = isDiscarding
     ? (selectedId ? 'tap again to discard, or drag up' : 'tap a tile to select, or drag up to discard')
-    : 'drag tiles to rearrange · sort';
+    : 'drag tiles to rearrange';
 
   return (
     <div className={`${styles.wrap} ${isDiscarding ? styles.discarding : ''}`}>
       <div className={styles.toolbar}>
-        <button type="button" className={styles.sortBtn} onClick={sortHand} title="Sort by suit then number">
-          Sort
-        </button>
         <span className={styles.hint}>{hint}</span>
         {onDeclareWin && !confirmingWin && (
           <button
@@ -295,7 +256,7 @@ export function PlayerHand({
               key={tile.id}
               data-tile
               role="listitem"
-              className={`${styles.slot} ${isDragged ? styles.dragging : ''} ${isSelected && !isDragged ? styles.isSelected : ''}`}
+              className={`${styles.slot} ${isDragged ? styles.dragging : ''} ${isSelected && !isDragged ? styles.isSelected : ''} ${isDrawn && !isSelected ? styles.isDrawn : ''}`}
               style={{ transform: tileTransform(i), touchAction: 'none' }}
               onPointerDown={(e) => onPointerDown(e, i)}
               onPointerMove={onPointerMove}

@@ -7,7 +7,7 @@
  * only mirrors what it broadcasts and emits the local player's actions.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { OnlineSocket } from '../components/OnlineLobby';
 import {
   type GameState,
@@ -16,7 +16,7 @@ import {
   type ClaimDecision,
   type HandScorePayload,
 } from '@mahjong/engine';
-import { buildHintText, sortedTileIds, type HandScoreInfo } from '../lib/game-helpers';
+import { buildHintText, type HandScoreInfo } from '../lib/game-helpers';
 
 /**
  * Populated by OnlineLobby when game_start fires.
@@ -44,8 +44,6 @@ export function useOnlineGame(
   const [onlineState, setOnlineState] = useState<GameState | null>(null);
   const [onlineHandScore, setOnlineHandScore] = useState<HandScoreInfo | null>(null);
   const [onlineRunningTotals, setOnlineRunningTotals] = useState<number[]>([0, 0, 0, 0]);
-  const [onlineCurrentOrder, setOnlineCurrentOrder] = useState<string[] | undefined>(undefined);
-  const onlineHandOrderRef  = useRef<string[] | undefined>(undefined);
   // True while the socket is connected mid-game; false while reconnecting (Module 3.4).
   const [onlineConnected, setOnlineConnected] = useState(true);
   // Testing/debug aid (2026-07-09): ask the server to include every seat's
@@ -147,20 +145,6 @@ export function useOnlineGame(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onlineGameInfo]);
 
-  // -- Auto-sort tiles when the local seat becomes active -----
-
-  useEffect(() => {
-    if (!onlineState || !onlineGameInfo) return;
-    if (onlineState.phase !== 'DISCARDING') return;
-    if (onlineState.currentSeat !== onlineGameInfo.seat) return;
-    const player = onlineState.players[onlineGameInfo.seat];
-    if (!player) return;
-    const sortedIds = sortedTileIds(player.concealed);
-    onlineHandOrderRef.current = sortedIds;
-    setOnlineCurrentOrder(sortedIds);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onlineState?.currentSeat, onlineState?.phase]);
-
   // -- Action handlers -----
   // Only ever invoked while a game is running, i.e. when onlineGameInfo (and
   // its socket) exist; the optional chaining is just type safety.
@@ -193,10 +177,6 @@ export function useOnlineGame(
     socket?.emit('set_reveal_all', { revealAll: enabled });
   };
 
-  const handleOnlineOrderChange = (ids: string[]) => {
-    onlineHandOrderRef.current = ids;
-  };
-
   const handleOnlineHint = () => {
     if (!onlineState || !onlineGameInfo) return;
     const localSeat = onlineGameInfo.seat;
@@ -210,8 +190,6 @@ export function useOnlineGame(
   const handleOnlineNewHand = () => {
     // Clear local panel; server will broadcast the next dealt state.
     setOnlineHandScore(null);
-    setOnlineCurrentOrder(undefined);
-    onlineHandOrderRef.current = undefined;
     socket?.emit('new_hand');
   };
 
@@ -221,7 +199,6 @@ export function useOnlineGame(
     onlineState,
     onlineHandScore,
     onlineRunningTotals,
-    onlineCurrentOrder,
     onlineConnected,
     onlineRevealAll,
     handleOnlineDiscard,
@@ -230,7 +207,6 @@ export function useOnlineGame(
     handleOnlineConcealedKong,
     handleOnlineClaimResponse,
     handleOnlineSetRevealAll,
-    handleOnlineOrderChange,
     handleOnlineHint,
     handleOnlineNewHand,
   };

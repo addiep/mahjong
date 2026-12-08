@@ -19,7 +19,7 @@
  * - lastDiscardId: always highlights the most recent discard in red.
  *
  * Phase 1 playtest fixes:
- * - drawnTileId, onDeclareWin, savedOrder/onOrderChange, bigger tiles.
+ * - drawnTileId, onDeclareWin, bigger tiles.
  * - "Drawn clockwise" label removed.
  *
  * Added kong (2026-06-21):
@@ -68,8 +68,6 @@ export interface BoardProps {
   readonly concealedKongOptions?: readonly { tileId: TileId; label: string }[] | undefined;
   readonly onClaimResponse?: ((seat: SeatIndex, decision: ClaimDecision) => void) | undefined;
   readonly drawnTileId?: TileId | null | undefined;
-  readonly savedOrder?: string[] | undefined;
-  readonly onOrderChange?: ((ids: string[]) => void) | undefined;
   readonly lastEvents?: readonly string[] | undefined;
   /** Running totals from App -- indexed by seat number. Used instead of player.score. */
   readonly scores?: readonly number[] | undefined;
@@ -97,8 +95,6 @@ export function Board({
   onClaimResponse,
   humanSeats,
   drawnTileId,
-  savedOrder,
-  onOrderChange,
   lastEvents,
   scores,
   inference,
@@ -135,8 +131,6 @@ export function Board({
         onConcealedKong={isDiscarding ? onConcealedKong : undefined}
         concealedKongOptions={isDiscarding ? concealedKongOptions : undefined}
         drawnTileId={isInteractive ? drawnTileId : undefined}
-        savedOrder={isInteractive ? savedOrder : undefined}
-        onOrderChange={isInteractive ? onOrderChange : undefined}
       />
     );
   };
@@ -181,7 +175,7 @@ export function Board({
 function SeatPanel({
   player, position, isCurrent, faceDown, interactive, isDiscarding,
   onDiscard, onDeclareWin, onAddKong, addKongOptions,
-  onConcealedKong, concealedKongOptions, drawnTileId, savedOrder, onOrderChange,
+  onConcealedKong, concealedKongOptions, drawnTileId,
 }: {
   player: PlayerState;
   position: SeatPosition;
@@ -196,8 +190,6 @@ function SeatPanel({
   onConcealedKong?: ((tileId: TileId) => void) | undefined;
   concealedKongOptions?: readonly { tileId: TileId; label: string }[] | undefined;
   drawnTileId?: TileId | null | undefined;
-  savedOrder?: string[] | undefined;
-  onOrderChange?: ((ids: string[]) => void) | undefined;
 }) {
   const vertical = position === 'left' || position === 'right';
   const handSize = position === 'bottom' ? 68 : 50;
@@ -214,8 +206,6 @@ function SeatPanel({
       onConcealedKong={onConcealedKong}
       concealedKongOptions={concealedKongOptions}
       drawnTileId={drawnTileId}
-      savedOrder={savedOrder}
-      onOrderChange={onOrderChange}
     />
   ) : (
     <div className={`${styles.hand} ${vertical ? styles.handVertical : ''}`}>

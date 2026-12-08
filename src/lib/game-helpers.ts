@@ -22,28 +22,24 @@ import {
 } from '@mahjong/engine';
 import type { PlayerBonusInfo, WinnerHandInfo } from '../components/ScorePanel';
 
-// --- Tile sort helpers (mirrored from PlayerHand.tsx) -----
+// --- Tile sort helpers -----
 
 const SUIT_ORDER: Record<Suit, number> = { bamboo: 0, characters: 1, circles: 2 };
 const WIND_ORDER: Record<Wind, number> = { east: 0, south: 1, west: 2, north: 3 };
 const DRAGON_ORDER: Record<Dragon, number> = { red: 0, green: 1, white: 2 };
 
-export function sortTileKey(t: Tile): [number, number, number] {
+function sortTileKey(t: Tile): [number, number, number] {
   if (isSuited(t)) return [0, SUIT_ORDER[t.suit], t.value];
   if (isWind(t))   return [1, WIND_ORDER[t.wind], 0];
   if (isDragon(t)) return [2, DRAGON_ORDER[t.dragon], 0];
   return [3, 0, 0];
 }
 
-export function compareTileKeys(a: [number, number, number], b: [number, number, number]): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-}
-
-/** Concealed tiles sorted into display order (suit, then value), as IDs. */
-export function sortedTileIds(tiles: readonly Tile[]): string[] {
-  return [...tiles]
-    .sort((a, b) => compareTileKeys(sortTileKey(a), sortTileKey(b)))
-    .map(t => t.id);
+/** Display order: suits (by suit then value), then winds, then dragons. */
+export function compareTiles(a: Tile, b: Tile): number {
+  const x = sortTileKey(a);
+  const y = sortTileKey(b);
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
 /** Human-readable tile name, e.g. '3 of bamboo', 'east wind', 'red dragon'. */
