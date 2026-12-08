@@ -26,12 +26,13 @@
  *    brand-new kong rather than promoting an existing exposed pung.
  *
  * Order: the hand sorts itself whenever its tiles change (see useHandOrder).
- * The K and C buttons regroup it for knitting or crocheting; they are toggles.
+ * The K and C buttons regroup it for knitting or crocheting; they are toggles,
+ * shown only when the hand has enough suited tiles (see knitCandidates).
  * The tile just drawn is ringed in gold.
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { KnitMode, Tile, TileId } from '@mahjong/engine';
+import { knitCandidates, type KnitMode, type Tile, type TileId } from '@mahjong/engine';
 import { Tile as TileView } from './Tile';
 import { useHandOrder } from '../hooks/useHandOrder';
 import styles from './PlayerHand.module.css';
@@ -86,7 +87,7 @@ export interface PlayerHandProps {
   readonly drawnTileId?: TileId | null | undefined;
   /** Which grouped view is switched on, if any. */
   readonly knitView?: KnitMode | null | undefined;
-  /** Supplying this shows the K and C buttons. */
+  /** Supplying this allows the K and C buttons, when the hand suits them. */
   readonly onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
 }
 
@@ -109,8 +110,11 @@ export function PlayerHand({
   knitView = null,
   onKnitViewChange,
 }: PlayerHandProps) {
-  // The choice only applies while the buttons are offered (not after a meld).
-  const mode = onKnitViewChange ? knitView : null;
+  // Each button shows only when the hand looks like that kind, and the chosen
+  // view applies only while its button is there. The choice is remembered.
+  const candidates = knitCandidates(tiles);
+  const buttons = onKnitViewChange ? KNIT_BUTTONS.filter(b => candidates[b.mode]) : [];
+  const mode = buttons.some(b => b.mode === knitView) ? knitView : null;
   const { ordered, moveTile, groupStarts } = useHandOrder(tiles, mode);
   const rowRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -211,7 +215,7 @@ export function PlayerHand({
   return (
     <div className={styles.wrap}>
       <div className={styles.toolbar}>
-        {onKnitViewChange && KNIT_BUTTONS.map(b => (
+        {onKnitViewChange && buttons.map(b => (
           <button
             key={b.mode}
             type="button"

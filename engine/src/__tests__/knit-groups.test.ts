@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { knitGroups } from '../knit-groups.js';
+import { knitGroups, knitCandidates } from '../knit-groups.js';
 import { buildTileSet, tileKey, type Tile } from '../tiles.js';
 
 /** Takes tiles by short code: b3, c3, o3 (circles), E (east wind), R (red). */
@@ -55,5 +55,17 @@ describe('knitGroups: crocheting', () => {
   it('shows one identical two and throws the spare copy', () => {
     const r = knitGroups(hand('b4 b4 b4 c8'), 'crocheting');
     expect(show(r.groups)).toEqual(['b4 b4', 'c8', 'b4']);
+  });
+});
+
+describe('knitCandidates', () => {
+  it('offers knitting at five tiles in each of two suits, not four', () => {
+    expect(knitCandidates(hand('b1 b2 b3 b4 b5 c1 c2 c3 c4 c5 E'))).toEqual({ knitting: true, crocheting: false });
+    expect(knitCandidates(hand('b1 b2 b3 b4 b5 c1 c2 c3 c4 E'))).toEqual({ knitting: false, crocheting: false });
+  });
+
+  it('offers crocheting at four tiles in all three suits', () => {
+    expect(knitCandidates(hand('b1 b2 b3 b4 c1 c2 c3 c4 o1 o2 o3 o4'))).toEqual({ knitting: false, crocheting: true });
+    expect(knitCandidates(hand('b1 b2 b3 b4 c1 c2 c3 c4 o1 o2 o3'))).toEqual({ knitting: false, crocheting: false });
   });
 });

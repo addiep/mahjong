@@ -21,6 +21,18 @@ export interface KnitGroups {
   readonly suits?: SuitPair | undefined;
 }
 
+/**
+ * Which views are worth offering: knitting with five or more tiles in each of
+ * two suits, crocheting with four or more in all three.
+ */
+export function knitCandidates(tiles: readonly Tile[]): Record<KnitMode, boolean> {
+  const counts = SUITS.map((s) => tiles.filter((t) => isSuited(t) && t.suit === s).length);
+  return {
+    knitting: counts.filter((n) => n >= 5).length >= 2,
+    crocheting: counts.every((n) => n >= 4),
+  };
+}
+
 const SUIT_PAIRS: readonly SuitPair[] = SUITS.flatMap((a, i) =>
   SUITS.slice(i + 1).map((b): SuitPair => [a, b]),
 );
