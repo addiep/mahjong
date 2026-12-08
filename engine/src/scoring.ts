@@ -866,7 +866,7 @@ export function scoreExposedMelds(
   // ── Flower / season bonus tiles (Adam, 2026-07-10) ──
   // Same fold-in as the winner path in scoreNormalReading above: flat
   // per-tile points join base before doublings, so a non-winner's own
-  // clean-hand/purity/bouquet doublings apply to their bonus tiles too.
+  // honour and bouquet doublings apply to their bonus tiles too.
   for (const t of bonusTiles) {
     if (isFlower(t)) { scoreLines.push({ label: 'flower', points: cfg.flowerOrSeason }); base += cfg.flowerOrSeason; }
     else if (isSeason(t)) { scoreLines.push({ label: 'season', points: cfg.flowerOrSeason }); base += cfg.flowerOrSeason; }
@@ -896,16 +896,8 @@ export function scoreExposedMelds(
   }).length;
   addDouble('pung/kong of the wind of the round', declaredRoundWindCount + concealedRoundWindPungCount);
 
-  // Clean-hand doubling: all tiles (declared + concealed) in at most one suit
-  // (honours permitted, but at least one suited tile must be present).
-  const allTiles = [...melds.flatMap(m => [...m.tiles]), ...(concealedTiles ?? [])];
-  const allSuits = suitedSuits(allTiles);
-  const hasSuited = allTiles.some(isSuited);
-  const hasHonour = allTiles.some(isHonour);
-  if (hasSuited && allSuits.size <= 1) addDouble('clean hand', 1);
-
-  // Purity (clean hand, no Winds or Dragons): ×3 — applies to all players.
-  if (hasSuited && !hasHonour && allSuits.size === 1) addDouble('purity', 3);
+  // No clean-hand or purity doubling here: both are for the winning hand only
+  // (Adam, 2026-12-08). We do not play fishing hands either.
 
   if (hasCompleteSet(bonusTiles, isFlower)) addDouble('bouquet (flowers)', 3);
   if (hasCompleteSet(bonusTiles, isSeason)) addDouble('bouquet (seasons)', 3);

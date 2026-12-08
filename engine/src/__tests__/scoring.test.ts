@@ -408,15 +408,25 @@ describe('scoreExposedMelds — flower/season points fold into base like a pung'
     expect(r.total).toBe(4);
   });
 
-  it('doubles bonus points along with the rest of a clean/pure hand, not just the base', () => {
+  it('gives a non-winner no clean-hand or purity doubling', () => {
     const melds = [dm('pung', x3(B, 5))]; // exposed minor pung, one suit, no honours
     const r = scoreExposedMelds(melds, [FL('plum'), SE('spring')], undefined, 'south' as Wind, []);
-    // base: exposed pung 2 + flower 4 + season 4 = 10; doublings: clean hand 1 + purity 3 = 4
-    // (bonus tiles aren't suited/honour tiles, so they don't affect which of these fire --
-    // this hand happens to satisfy both, since the only real tiles are one suit, no honours).
-    expect(r.basePoints).toBe(10);
-    expect(r.doublings).toBe(4);
-    expect(r.total).toBe(160); // 10 × 16, NOT 2×2 + 8 = 12 -- bonus points are doubled too
+    // base: exposed pung 2 + flower 4 + season 4 = 10; winner-only doublings do not apply.
+    expect(r.doublings).toBe(0);
+    expect(r.total).toBe(10);
+  });
+
+  it('gives a non-winner no clean-hand doubling for one suit with honours', () => {
+    const concealed = [B(1), B(2), B(3), W('east')];
+    const r = scoreExposedMelds([], [FL('plum'), SE('spring')], undefined, 'south' as Wind, concealed);
+    expect(r.doublings).toBe(0);
+    expect(r.total).toBe(8);
+  });
+
+  it('doubles bonus points along with a non-winner\'s honour pung', () => {
+    const r = scoreExposedMelds([], [FL('plum')], undefined, 'south' as Wind, [W('south'), W('south'), W('south')]);
+    // base: concealed major pung 8 + flower 4 = 12; own-wind doubling 1.
+    expect(r.total).toBe(24);
   });
 
   it('still applies the complete-set bouquet doubling on top of the folded-in points', () => {
