@@ -87,10 +87,19 @@ function winnerGroups(hand: WinnerHandInfo, result: ScoreResult | null): Display
     : melds;
 }
 
+/** The scorer gives one line per bonus tile; show them as a single line. */
+function mergeBonusLines(lines: ScoreResult['lines']): ScoreResult['lines'] {
+  const isBonusLine = (label: string) => label === 'flower' || label === 'season';
+  const bonus = lines.filter(l => isBonusLine(l.label));
+  if (bonus.length === 0) return lines;
+  const points = bonus.reduce((sum, l) => sum + l.points, 0);
+  return [...lines.filter(l => !isBonusLine(l.label)), { label: 'flowers & seasons', points }];
+}
+
 /** One line saying where a non-winner's points and doublings came from. */
 function summary(score: ExposedMeldScoreResult): string {
   if (score.lines.length === 0) return 'Nothing scoring.';
-  const points = score.lines.map(l => `${l.label} ${l.points}`);
+  const points = mergeBonusLines(score.lines).map(l => `${l.label} ${l.points}`);
   const doubles = score.doublingLines.map(d => `×${Math.pow(2, d.doublings)} ${d.label}`);
   const text = [...points, ...doubles].join(' · ');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -198,7 +207,7 @@ export function ScorePanel({
             {result.lines.length > 0 && (
               <table className={styles.table}>
                 <tbody>
-                  {result.lines.map((l, i) => (
+                  {mergeBonusLines(result.lines).map((l, i) => (
                     <tr key={i}>
                       <td className={styles.labelCell}>{l.label}</td>
                       <td className={styles.numCell}>{l.points}</td>
