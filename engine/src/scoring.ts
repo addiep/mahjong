@@ -182,9 +182,12 @@ function isMajorTile(t: Tile): boolean {
   return isHonour(t) || isTerminal(t);
 }
 
-/** Human-readable tile-kind label for score display (e.g. 'circles', 'south wind', 'red dragon'). */
+/**
+ * Human-readable tile-kind label for score display (e.g. 'circles', 'south wind',
+ * 'red dragon'). A suit's 1s and 9s are marked, as they score like honours.
+ */
 function tileLabel(t: Tile): string {
-  if (isSuited(t)) return t.suit;
+  if (isSuited(t)) return isTerminal(t) ? `${t.suit}, honours` : t.suit;
   if (isWind(t)) return `${t.wind} wind`;
   if (isDragon(t)) return `${t.dragon} dragon`;
   return 'bonus';

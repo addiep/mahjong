@@ -495,3 +495,15 @@ describe('circumstance hands', () => {
     expect(score({ concealed, winningTile: moonTile, winContext: loose }).specialHand).toBeNull();
   });
 });
+
+describe('score line labels', () => {
+  it('marks pungs of 1s and 9s as honours, but not simples', () => {
+    const melds = [dm('pung', [B(1), B(1), B(1)]), dm('pung', [B(5), B(5), B(5)]), dm('pung', [O(9), O(9), O(9)])];
+    const r = scoreExposedMelds(melds, [], undefined, 'south' as Wind, []);
+    expect(r.lines.map(l => l.label)).toEqual([
+      'exposed pung of bamboo, honours',
+      'exposed pung of bamboo',
+      'exposed pung of circles, honours',
+    ]);
+  });
+});
