@@ -892,6 +892,7 @@ export async function startGameSession(
         // round wind persists across hands and advances once every seat has
         // held the dealer (a full circuit), same as App.tsx's local mode.
         prevailingWind: roundWind,
+        wallBreak: Math.random(),
       };
 
       // Fresh hand: do not carry event diffing across the deal boundary.

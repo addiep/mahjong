@@ -223,6 +223,13 @@ export function PlayerHand({
     return undefined;
   };
 
+  // Declaring takes two clicks, so a stray one cannot end the hand.
+  const [confirmingWin, setConfirmingWin] = useState(false);
+  const winOffered = onDeclareWin !== undefined;
+  useEffect(() => {
+    if (!winOffered) setConfirmingWin(false);
+  }, [winOffered]);
+
   const hint = isDiscarding
     ? (selectedId ? 'tap again to discard, or drag up' : 'tap a tile to select, or drag up to discard')
     : 'drag tiles to rearrange · sort';
@@ -234,15 +241,25 @@ export function PlayerHand({
           Sort
         </button>
         <span className={styles.hint}>{hint}</span>
-        {onDeclareWin && (
+        {onDeclareWin && !confirmingWin && (
           <button
             type="button"
             className={styles.mjBtn}
-            onClick={onDeclareWin}
+            onClick={() => setConfirmingWin(true)}
             title="Declare Mah Jong (self-draw win)"
           >
             Mah Jong!
           </button>
+        )}
+        {onDeclareWin && confirmingWin && (
+          <>
+            <button type="button" className={styles.mjBtn} onClick={onDeclareWin}>
+              Yes, declare Mah Jong
+            </button>
+            <button type="button" className={styles.sortBtn} onClick={() => setConfirmingWin(false)}>
+              Not yet
+            </button>
+          </>
         )}
         {onAddKong && addKongOptions && addKongOptions.map(opt => (
           <button

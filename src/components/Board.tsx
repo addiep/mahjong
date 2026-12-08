@@ -78,11 +78,10 @@ export interface BoardProps {
   /** Seats a human controls; the ActionBar is hidden for AI pending seats. */
   readonly humanSeats?: ReadonlySet<number> | undefined;
   /**
-   * Rotates the wall's rendered starting corner (Todo B: purely cosmetic --
-   * randomised once per hand by App so the wall doesn't always break at the
-   * same corner). Undefined/0 keeps the original top-left start.
+   * Where the wall appears broken, 0 to 1 round the ring (Todo B). Cosmetic;
+   * chosen by the server each hand.
    */
-  readonly wallStartOffset?: number | undefined;
+  readonly wallBreak?: number | undefined;
 }
 
 export function Board({
@@ -103,7 +102,7 @@ export function Board({
   lastEvents,
   scores,
   inference,
-  wallStartOffset,
+  wallBreak,
 }: BoardProps) {
   const { players, config, currentSeat, phase } = state;
   const base = localSeat ?? currentSeat;
@@ -164,7 +163,7 @@ export function Board({
       <div className={styles.slotRight}>{renderSeat('right')}</div>
 
       <div className={styles.slotCentre}>
-        <DiscardArea state={state} wallStartOffset={wallStartOffset} />
+        <DiscardArea state={state} wallBreak={wallBreak} />
       </div>
 
       <div className={styles.slotBottom}>
@@ -325,7 +324,7 @@ function discardStyle(id: string, index: number, cols: number, rows: number, w: 
   return { left: `${left}px`, top: `${top}px`, ['--rot' as string]: `${rot}deg` } as CSSProperties;
 }
 
-function DiscardArea({ state, wallStartOffset }: { state: GameState; wallStartOffset?: number | undefined }) {
+function DiscardArea({ state, wallBreak }: { state: GameState; wallBreak?: number | undefined }) {
   const { discardPool, wall } = state;
   const poolRef = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(poolRef);
@@ -351,7 +350,7 @@ function DiscardArea({ state, wallStartOffset }: { state: GameState; wallStartOf
         </span>
       </div>
 
-      <WallFrame liveCount={wall.live.length} deadCount={wall.dead.length} startOffset={wallStartOffset}>
+      <WallFrame liveCount={wall.live.length} deadCount={wall.dead.length} wallBreak={wallBreak}>
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
             <div key={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, cols, rows, w, h)}>

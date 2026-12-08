@@ -42,7 +42,7 @@
  * vs. dead segment is sliced from; see MJrules.md / DECISIONS.md for the
  * corrected entry.
  *
- * Todo B (2026-07-02): `startOffset` rotates the whole ring so the wall
+ * Todo B (2026-07-02): `wallBreak` rotates the whole ring so the wall
  * doesn't always break at the same top-left corner. Purely cosmetic --
  * App passes a fresh random offset each hand.
  */
@@ -129,20 +129,19 @@ export interface WallFrameProps {
   /** The discard pool, rendered inset within the ring. */
   readonly children: ReactNode;
   /**
-   * Rotates the perimeter ring by this many slots before slicing (Todo B).
-   * Purely cosmetic -- changes which corner the wall appears to start/break
-   * at; does not affect which direction it recedes in. Undefined/0 = the
-   * original top-left start.
+   * Where the wall appears broken, as a fraction (0 to 1) of the way round the
+   * ring (Todo B). Cosmetic only. A fraction, so that screens of different
+   * sizes break at about the same place. Undefined = the top-left corner.
    */
-  readonly startOffset?: number | undefined;
+  readonly wallBreak?: number | undefined;
 }
 
-export function WallFrame({ liveCount, deadCount, children, startOffset }: WallFrameProps) {
+export function WallFrame({ liveCount, deadCount, children, wallBreak }: WallFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(ref);
   const baseSlots = w > 0 && h > 0 ? perimeterSlots(w, h) : [];
   const cap = baseSlots.length;
-  const offset = cap > 0 ? ((startOffset ?? 0) % cap + cap) % cap : 0;
+  const offset = cap > 0 ? Math.floor((wallBreak ?? 0) * cap) % cap : 0;
   const slots = offset > 0 ? [...baseSlots.slice(offset), ...baseSlots.slice(0, offset)] : baseSlots;
 
   const liveStacks = Math.min(cap, Math.ceil(liveCount / 2));
