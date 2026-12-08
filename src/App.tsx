@@ -126,7 +126,6 @@ export function App() {
               Show guesses
             </label>
           )}
-          <span>{SEAT_NAMES[localSeat]} seat</span>
         </div>
       </div>
 

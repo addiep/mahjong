@@ -676,6 +676,8 @@ export async function startGameSession(
   let seatAssignment: number[] = [0, 1, 2, 3];
   let roundWind: Wind = 'east';
   let dealerChangeCount = 0;
+  // Hands dealt so far this session, shown (plus one) in the score box.
+  let handNumber = 0;
   // The just-finished hand's result, used to decide whether East retains the
   // dealer for the next hand. Null before hand 1 (no rotation happens then).
   let previousHandResult: HandResult | null = null;
@@ -889,6 +891,7 @@ export async function startGameSession(
         // round wind persists across hands and advances once every seat has
         // held the dealer (a full circuit), same as App.tsx's local mode.
         prevailingWind: roundWind,
+        handNumber: handNumber++,
         wallBreak: Math.random(),
       };
 
