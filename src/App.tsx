@@ -9,7 +9,7 @@ import { Board } from './components/Board';
 import { ScorePanel } from './components/ScorePanel';
 import { OnlineLobby } from './components/OnlineLobby';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { inferTable, isWinningHand, type SeatIndex } from '@mahjong/engine';
+import { inferTable, isWinningHand, type KnitMode, type SeatIndex } from '@mahjong/engine';
 import { SEAT_NAMES, getAddKongOptions, getConcealedKongOptions } from './lib/game-helpers';
 import { useEventLog } from './hooks/useEventLog';
 import { useOnlineGame } from './hooks/useOnlineGame';
@@ -26,6 +26,8 @@ export function App() {
   // Small windows get a tighter table, with the guesses panel hidden unless asked for.
   const compact = useCompactLayout();
   const [showGuesses, setShowGuesses] = useState(false);
+  // K / C grouping of your hand; stays on from one deal to the next.
+  const [knitView, setKnitView] = useState<KnitMode | null>(null);
 
   // Lobby until game_start, then the server-driven Board.
   if (!online.onlineGameInfo) {
@@ -148,6 +150,8 @@ export function App() {
             drawnTileId={onlineDrawnTileId}
             scores={online.onlineRunningTotals}
             compact={compact}
+            knitView={knitView}
+            onKnitViewChange={setKnitView}
             inference={!compact || showGuesses ? inferTable(onlineState) : undefined}
             wallBreak={onlineState.wallBreak}
             lastEvents={events}

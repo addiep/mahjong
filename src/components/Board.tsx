@@ -35,7 +35,7 @@
 import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import type {
   GameState, PlayerState, SeatIndex, Wind, DeclaredMeld, TileId, ClaimDecision,
-  TableInference,
+  TableInference, KnitMode,
 } from '@mahjong/engine';
 import { Tile } from './Tile';
 import { PlayerHand } from './PlayerHand';
@@ -82,6 +82,9 @@ export interface BoardProps {
   readonly wallBreak?: number | undefined;
   /** Small-window layout (Todo L8): melds beside the hand, narrower sides. */
   readonly compact?: boolean | undefined;
+  /** The K / C grouping of the local hand, held by App so it lasts across deals. */
+  readonly knitView?: KnitMode | null | undefined;
+  readonly onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
 }
 
 export function Board({
@@ -102,6 +105,8 @@ export function Board({
   inference,
   wallBreak,
   compact = false,
+  knitView,
+  onKnitViewChange,
 }: BoardProps) {
   const { players, config, currentSeat, phase } = state;
   const base = localSeat ?? currentSeat;
@@ -135,6 +140,11 @@ export function Board({
         concealedKongOptions={isDiscarding ? concealedKongOptions : undefined}
         drawnTileId={isInteractive ? drawnTileId : undefined}
         compact={compact}
+        knitView={knitView}
+        // Both hands must be fully concealed, so a meld rules them out.
+        onKnitViewChange={
+          config.knittingEnabled && player.melds.length === 0 ? onKnitViewChange : undefined
+        }
       />
     );
   };
@@ -181,6 +191,7 @@ function SeatPanel({
   player, position, isCurrent, faceDown, interactive, isDiscarding,
   onDiscard, onDeclareWin, onAddKong, addKongOptions,
   onConcealedKong, concealedKongOptions, drawnTileId, compact,
+  knitView, onKnitViewChange,
 }: {
   player: PlayerState;
   position: SeatPosition;
@@ -196,6 +207,8 @@ function SeatPanel({
   concealedKongOptions?: readonly { tileId: TileId; label: string }[] | undefined;
   drawnTileId?: TileId | null | undefined;
   compact: boolean;
+  knitView?: KnitMode | null | undefined;
+  onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
 }) {
   const vertical = position === 'left' || position === 'right';
   // Compact layout: smaller side hands, so they clear the score panel above.
@@ -213,6 +226,8 @@ function SeatPanel({
       onConcealedKong={onConcealedKong}
       concealedKongOptions={concealedKongOptions}
       drawnTileId={drawnTileId}
+      knitView={knitView}
+      onKnitViewChange={onKnitViewChange}
     />
   ) : (
     <div className={`${styles.hand} ${vertical ? styles.handVertical : ''}`}>

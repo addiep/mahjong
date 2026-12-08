@@ -26,11 +26,12 @@
  *    brand-new kong rather than promoting an existing exposed pung.
  *
  * Order: the hand sorts itself whenever its tiles change (see useHandOrder).
+ * The K and C buttons regroup it for knitting or crocheting; they are toggles.
  * The tile just drawn is ringed in gold.
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { Tile, TileId } from '@mahjong/engine';
+import type { KnitMode, Tile, TileId } from '@mahjong/engine';
 import { Tile as TileView } from './Tile';
 import { useHandOrder } from '../hooks/useHandOrder';
 import styles from './PlayerHand.module.css';
@@ -83,7 +84,16 @@ export interface PlayerHandProps {
   readonly onConcealedKong?: ((tileId: TileId) => void) | undefined;
   /** ID of the tile just drawn from the wall — outlined in bright gold. */
   readonly drawnTileId?: TileId | null | undefined;
+  /** Which grouped view is switched on, if any. */
+  readonly knitView?: KnitMode | null | undefined;
+  /** Supplying this shows the K and C buttons. */
+  readonly onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
 }
+
+const KNIT_BUTTONS = [
+  { mode: 'knitting', label: 'K', title: 'Group for knitting' },
+  { mode: 'crocheting', label: 'C', title: 'Group for crocheting' },
+] as const;
 
 export function PlayerHand({
   tiles,
@@ -96,8 +106,12 @@ export function PlayerHand({
   concealedKongOptions,
   onConcealedKong,
   drawnTileId,
+  knitView = null,
+  onKnitViewChange,
 }: PlayerHandProps) {
-  const { ordered, moveTile } = useHandOrder(tiles);
+  // The choice only applies while the buttons are offered (not after a meld).
+  const mode = onKnitViewChange ? knitView : null;
+  const { ordered, moveTile, groupStarts } = useHandOrder(tiles, mode);
   const rowRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [selectedId, setSelectedId] = useState<TileId | null>(null);
@@ -128,9 +142,9 @@ export function PlayerHand({
     if (!row) return;
     const items = Array.from(row.querySelectorAll<HTMLElement>('[data-tile]'));
     const rects = items.map((el) => el.getBoundingClientRect());
-    const pitch = rects.length > 1 && rects[0] && rects[1]
-      ? rects[1].left - rects[0].left
-      : (rects[0]?.width ?? size);
+    // The smallest step between neighbours, which ignores gaps between groups.
+    const steps = rects.slice(1).map((r, i) => r.left - rects[i]!.left);
+    const pitch = steps.length > 0 ? Math.min(...steps) : (rects[0]?.width ?? size);
     e.currentTarget.setPointerCapture(e.pointerId);
     const tile = ordered[index];
     if (!tile) return;
@@ -197,6 +211,18 @@ export function PlayerHand({
   return (
     <div className={styles.wrap}>
       <div className={styles.toolbar}>
+        {onKnitViewChange && KNIT_BUTTONS.map(b => (
+          <button
+            key={b.mode}
+            type="button"
+            className={`${styles.sortBtn} ${mode === b.mode ? styles.sortBtnOn : ''}`}
+            aria-pressed={mode === b.mode}
+            title={b.title}
+            onClick={() => onKnitViewChange(mode === b.mode ? null : b.mode)}
+          >
+            {b.label}
+          </button>
+        ))}
         {onDeclareWin && !confirmingWin && (
           <button
             type="button"
@@ -252,7 +278,11 @@ export function PlayerHand({
               data-tile
               role="listitem"
               className={`${styles.slot} ${isDragged ? styles.dragging : ''} ${isSelected && !isDragged ? styles.isSelected : ''} ${isDrawn && !isSelected ? styles.isDrawn : ''}`}
-              style={{ transform: tileTransform(i), touchAction: 'none' }}
+              style={{
+                transform: tileTransform(i),
+                touchAction: 'none',
+                marginLeft: groupStarts.has(tile.id) ? 12 : undefined,
+              }}
               onPointerDown={(e) => onPointerDown(e, i)}
               onPointerMove={onPointerMove}
               onPointerUp={endDrag}

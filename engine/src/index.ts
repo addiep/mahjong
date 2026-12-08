@@ -17,6 +17,7 @@ export * from './scoring.js';
 export * from './flower-scoring.js';
 export * from './settlement.js';
 export * from './inference.js';
+export * from './knit-groups.js';
 
 // Client <-> server wire protocol (shared by the Node server and the React
 // client so the socket event types are defined exactly once).

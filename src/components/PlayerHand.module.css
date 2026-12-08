@@ -27,6 +27,7 @@
   cursor: pointer;
 }
 .sortBtn:hover { color: var(--text); border-color: var(--accent); }
+.sortBtnOn, .sortBtnOn:hover { background: var(--accent); border-color: var(--accent); color: #20140a; font-weight: 700; }
 
 /* Mah Jong self-draw button — prominently styled, pushed to the right end
    of the toolbar. */
