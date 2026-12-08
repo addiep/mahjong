@@ -382,3 +382,38 @@ describe('dispatch — HAND_OVER', () => {
     expect(() => dispatch(state, { type: 'BEGIN_TURN' })).toThrow('cannot act on a completed hand');
   });
 });
+
+// ─── Circumstance flags ───────────────────────────────────────────────────
+describe('dispatch — circumstance flags on a win', () => {
+  const entry = (seat: SeatIndex, moveIndex: number) =>
+    ({ seat, tile: suited(1, 90 + moveIndex)[0]!, moveIndex, claimedBy: null, justDrawn: false });
+
+  const claimWin = (state: GameState) => {
+    let next = dispatch(state, { type: 'CLAIM_RESPONSE', seat: 1, decision: { type: 'win' } });
+    next = dispatch(next, { type: 'CLAIM_RESPONSE', seat: 2, decision: { type: 'pass' } });
+    return dispatch(next, { type: 'CLAIM_RESPONSE', seat: 3, decision: { type: 'pass' } }).handResult!;
+  };
+
+  it('marks East winning before any discard as an opening hand', () => {
+    const won = dispatch(discardingState(0, suited(14)), { type: 'DECLARE_WIN' });
+    expect(won.handResult?.openingHand).toBe(true);
+  });
+
+  it('does not mark an opening hand for another seat, or after a discard', () => {
+    expect(dispatch(discardingState(1, suited(14)), { type: 'DECLARE_WIN' }).handResult?.openingHand).toBe(false);
+    const later = { ...discardingState(0, suited(14)), discardLog: [entry(0, 0)] };
+    expect(dispatch(later, { type: 'DECLARE_WIN' }).handResult?.openingHand).toBe(false);
+  });
+
+  it("marks a win on East's first discard, but not a later one", () => {
+    const base = { ...claimWindowState(suited(1, 80)[0]!), wall: makeWall(suited(5, 60)) };
+    const first = claimWin({ ...base, discardLog: [entry(0, 0)] });
+    expect(first.firstDiscard).toBe(true);
+    expect(first.lastDiscard).toBe(false);
+    expect(claimWin({ ...base, discardLog: [entry(0, 0), entry(0, 1)] }).firstDiscard).toBe(false);
+  });
+
+  it('marks a win on a discard made after the live wall ran out', () => {
+    expect(claimWin(claimWindowState(suited(1, 80)[0]!)).lastDiscard).toBe(true);
+  });
+});

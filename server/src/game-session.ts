@@ -290,6 +290,9 @@ function computeHandScore(state: GameState, runningTotals: number[]): HandScoreP
           gameConfig:     state.config,
           wonByDiscard:   !hr.selfDraw,
           robbingKong:    hr.robbedKong ?? false,
+          openingHand:    hr.openingHand ?? false,
+          firstDiscard:   hr.firstDiscard ?? false,
+          lastDiscard:    hr.lastDiscard ?? false,
         });
       } catch (err) {
         console.error('Server-side scoring error:', err);

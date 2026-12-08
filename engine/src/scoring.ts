@@ -78,6 +78,10 @@ export interface ScoreInput {
   readonly originalCall?:  boolean;
   /** Won on the very last discard of the hand. */
   readonly lastDiscard?:   boolean;
+  /** East won with the dealt hand, before any discard. */
+  readonly openingHand?:   boolean;
+  /** Won on East's first discard, from the dealt hand. */
+  readonly firstDiscard?:  boolean;
 }
 
 /** One flat-points line in the breakdown. */
@@ -503,8 +507,20 @@ function detectMeldedRawSpecials(input: ScoreInput, cfg: ScoringConfig): Special
 }
 
 /** Detectors driven purely by circumstance (tile composition irrelevant). */
-function detectCircumstanceSpecials(_input: ScoreInput, _cfg: ScoringConfig): SpecialHit[] {
-  return [];
+function detectCircumstanceSpecials(input: ScoreInput, cfg: ScoringConfig): SpecialHit[] {
+  const P = PRIORITY.circumstance;
+  const hits: SpecialHit[] = [];
+  if (input.openingHand)  hits.push({ name: "Heaven's Grace", score: cfg.limit, priority: P });
+  if (input.firstDiscard) hits.push({ name: "Earth's Grace", score: cfg.limit, priority: P });
+  // The 1 of Circles, self-drawn as the very last tile of the live wall (a
+  // replacement draw after a kong or flower does not count).
+  const t = input.winningTile;
+  if (input.winContext.source === 'self-draw-wall' && input.winContext.isLastWallTile
+      && !input.wonByDiscard && !input.robbingKong
+      && isSuited(t) && t.suit === 'circles' && t.value === 1) {
+    hits.push({ name: 'Moon from the Bottom of the Sea', score: cfg.limit, priority: P });
+  }
+  return hits;
 }
 
 // ── Raw-multiset special-hand predicates ──

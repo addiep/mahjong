@@ -182,6 +182,12 @@ export interface HandResult {
   readonly isLastWallTile?: boolean;
   /** True when the hand was won by robbing an added kong. */
   readonly robbedKong?: boolean;
+  /** East won with the dealt hand, before anything was discarded (Heaven's Grace). */
+  readonly openingHand?: boolean;
+  /** Won on East's very first discard, from the dealt hand (Earth's Grace). */
+  readonly firstDiscard?: boolean;
+  /** Won on a discard made after the live wall had run out. */
+  readonly lastDiscard?: boolean;
 }
 
 // --- Claim window -----

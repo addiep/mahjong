@@ -468,3 +468,30 @@ describe('scoreExposedMelds — groups', () => {
   });
 });
 
+
+// ─── Circumstance hands ───────────────────────────────────────────────────
+describe('circumstance hands', () => {
+  // An ordinary winning hand ending in a pair of 1 Circles.
+  const concealed = [...x3(B, 2), ...x3(B, 7), B(4), B(5), B(6), ...x3(C, 3), O(1), O(1)];
+  const moonTile = concealed[12]!;
+  const lastTile = { source: 'self-draw-wall', isLastWallTile: true } as WinContext;
+
+  it("scores Heaven's Grace and Earth's Grace at the limit", () => {
+    const heaven = score({ concealed, winningTile: moonTile, openingHand: true });
+    expect([heaven.specialHand, heaven.total]).toEqual(["Heaven's Grace", 1000]);
+    const earth = score({ concealed, winningTile: moonTile, firstDiscard: true, wonByDiscard: true });
+    expect([earth.specialHand, earth.total]).toEqual(["Earth's Grace", 1000]);
+  });
+
+  it('scores the Moon when the self-drawn last tile is the 1 of Circles', () => {
+    const r = score({ concealed, winningTile: moonTile, winContext: lastTile });
+    expect([r.specialHand, r.total]).toEqual(['Moon from the Bottom of the Sea', 1000]);
+  });
+
+  it('does not score the Moon for another tile, a discard, or a replacement draw', () => {
+    expect(score({ concealed, winningTile: concealed[0]!, winContext: lastTile }).specialHand).toBeNull();
+    expect(score({ concealed, winningTile: moonTile, wonByDiscard: true, lastDiscard: true }).specialHand).toBeNull();
+    const loose = { source: 'dead-wall-replacement', isLastWallTile: true } as WinContext;
+    expect(score({ concealed, winningTile: moonTile, winContext: loose }).specialHand).toBeNull();
+  });
+});

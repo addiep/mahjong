@@ -216,9 +216,10 @@ function handleDiscarding(state: GameState, action: Action): GameState {
       if (!winningTile) throw new Error('DECLARE_WIN: no winning tile in concealed hand');
       const isLastWallTile = state.wall.live.length === 0;
       const winSource = state.lastDrawSource === 'dead-wall' ? 'dead-wall-replacement' as const : 'self-draw-wall' as const;
+      const openingHand = wp.seatWind === 'east' && wp.melds.length === 0 && (state.discardLog ?? []).length === 0;
       return {
         ...state, phase: 'HAND_OVER',
-        handResult: { reason: 'win', winnerSeat: state.currentSeat, selfDraw: true, winningTile, winSource, isLastWallTile },
+        handResult: { reason: 'win', winnerSeat: state.currentSeat, selfDraw: true, winningTile, winSource, isLastWallTile, openingHand },
       };
     }
 
@@ -312,11 +313,17 @@ function resolveClaimWindow(state: GameState): GameState {
   if (winSeats.length > 0) {
     const winner    = selectWinClaimant(winSeats, state.currentSeat, state.config.playerCount);
     const discarded = state.discardPool[state.discardPool.length - 1]!;
+    // The first discard of the hand, made by East, with the winner still
+    // holding the dealt hand.
+    const firstDiscard = (state.discardLog ?? []).length === 1
+      && state.players[state.currentSeat]!.seatWind === 'east'
+      && state.players[winner]!.melds.length === 0;
+    const lastDiscard = state.wall.live.length === 0;
     return {
       ...state,
       claimWindow: null,
       phase:       'HAND_OVER',
-      handResult:  { reason: 'win', winnerSeat: winner, selfDraw: false, winningTile: discarded, winSource: 'discard' as const },
+      handResult:  { reason: 'win', winnerSeat: winner, selfDraw: false, winningTile: discarded, winSource: 'discard' as const, firstDiscard, lastDiscard },
       discardLog:  markClaimed(state.discardLog, discarded.id, winner),
     };
   }
