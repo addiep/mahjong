@@ -93,12 +93,6 @@ export function knitGroups(tiles: readonly Tile[], mode: KnitMode, previous?: Su
       groups.push(take(two.slice(0, 2)));
     }
   }
-  // ...then one identical two, which can only serve as the final pair.
-  for (const t of rest()) {
-    if (!isSuited(t)) continue;
-    const same = suitedOf(rest(), t.value, t.suit);
-    if (same.length >= 2) { groups.push(take(same.slice(0, 2))); break; }
-  }
   // Singles that could still be built on; honours and spare copies go last.
   const placed = new Set([...used].filter(isSuited).map((t) => `${t.suit}-${t.value}`));
   const singles: Tile[] = [];

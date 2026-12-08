@@ -31,7 +31,8 @@ import {
 import { DeclaredMeld, GameState, SeatIndex } from '../game-state.js';
 import { ScoringConfig, DEFAULT_SCORING_CONFIG } from '../scoring-config.js';
 import { decomposeStandard } from '../hand-evaluator.js';
-import { isDragonfly, isKnitting, isCrocheting } from '../scoring.js';
+import { isKnitting, isCrocheting } from '../scoring.js';
+import { isDragonfly } from '../hand-evaluator.js';
 import { countVector, standardUsable, usableInSuit } from './shanten.js';
 
 // ─── Public types (DESIGN Module 4.6) ────────────────────────────────────────
@@ -811,8 +812,8 @@ const allKongs: TargetSpec = {
 };
 
 // ── Three Great Scholars ──────────────────────────────────────────────────────
-// Pungs/kongs of all three dragons + one further suited meld (pung, kong or
-// chow) + a pair of any suit or of a wind.
+// Pungs/kongs of all three dragons + one further set of anything (winds too)
+// + a pair of any suit or of a wind.
 
 const threeGreatScholars: TargetSpec = {
   name: 'Three Great Scholars',
@@ -827,8 +828,7 @@ const threeGreatScholars: TargetSpec = {
       const f = m.tiles[0];
       if (!f) return finish(this, ctx.cfg, blockedResult());
       if (isDragon(f) && isSetMeld(m)) dragonMelds.push(m);
-      else if (isSuited(f)) suitedMelds.push(m);
-      else return finish(this, ctx.cfg, blockedResult()); // the fourth meld must be suited
+      else suitedMelds.push(m); // the fourth set: any suit, or winds
     }
     if (suitedMelds.length > 1 || dragonMelds.length > 3) return finish(this, ctx.cfg, blockedResult());
 
@@ -854,7 +854,7 @@ const threeGreatScholars: TargetSpec = {
       }
     }
 
-    // A suited fourth meld (a declared one settles it) plus a pair of any suit
+    // A fourth set (a declared one settles it) plus a pair of any suit
     // or wind. The pair may share the meld's suit or sit elsewhere.
     const suitedMeld = suitedMelds[0];
     const suitOptions: Suit[] = suitedMeld ? [] : [...SUITS];
@@ -885,6 +885,27 @@ const threeGreatScholars: TargetSpec = {
       }
       if (total > bestSuited) { bestSuited = total; bestSuit = suit; bestPairKey = pairKey; }
     }
+
+    // Or a pung of winds as the fourth set.
+    let windSet: TileKey | null = null;
+    if (!suitedMeld) {
+      for (const w of WINDS) {
+        const k = wKey(w);
+        const held = Math.min(counts.get(k) ?? 0, 3);
+        let pair = 0;
+        let pairKey: TileKey | null = null;
+        for (const t of view.concealed) {
+          const other = tileKey(t);
+          if (isDragon(t) || other === k) continue;
+          const n = Math.min(counts.get(other) ?? 0, 2);
+          if (n > pair) { pair = n; pairKey = other; }
+        }
+        if (held + pair > bestSuited) {
+          bestSuited = held + pair; bestSuit = null; bestPairKey = pairKey; windSet = k;
+        }
+      }
+    }
+    if (windSet) for (let i = 0; i < Math.min(counts.get(windSet) ?? 0, 3); i++) keep.push(windSet);
 
     if (bestSuit) for (const t of view.concealed) if (isSuited(t) && t.suit === bestSuit) keep.push(tileKey(t));
     if (suitedMeld) for (const t of suitedMeld.tiles.slice(0, 3)) keep.push(tileKey(t));
@@ -1191,10 +1212,11 @@ const crocheting: TargetSpec = {
         }
       }
 
-      // The pair: two tiles sharing a number, from tiles not used by a triple.
+      // The pair: one number in two different suits, from tiles not used by a triple.
       let pairBest = 0;
       for (let v = 1; v <= 9; v++) {
-        const spare = SUITS.reduce((n, s) => n + (c[s][v] ?? 0), 0) - (usedValue.has(v) ? (width[v] ?? 0) : 0);
+        const spare = SUITS.reduce(
+          (n, s) => n + Math.min((c[s][v] ?? 0) - (usedValue.has(v) ? Math.min(c[s][v] ?? 0, 1) : 0), 1), 0);
         pairBest = Math.max(pairBest, Math.min(spare, 2));
       }
       inPlace += pairBest;

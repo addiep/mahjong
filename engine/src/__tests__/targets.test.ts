@@ -120,7 +120,8 @@ describe('away === 0 agrees with the completion detectors', () => {
     },
     {
       name: 'Gates of Heaven (Nine Chances)',
-      tiles: [...x3(chr, 1), chr(2), chr(3), chr(4), chr(5), chr(5, 1), chr(6), chr(7), chr(8), ...x3(chr, 9)],
+      // the extra 5 comes last: the test treats the last tile as the winning one
+      tiles: [...x3(chr, 1), chr(2), chr(3), chr(4), chr(5), chr(6), chr(7), chr(8), ...x3(chr, 9), chr(5, 1)],
     },
     {
       name: 'Heavenly Twins',

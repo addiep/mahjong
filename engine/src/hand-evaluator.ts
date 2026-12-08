@@ -25,6 +25,7 @@
 import {
   Tile, Suit, SUITS, TileKey, tileKey,
   isSuited, isHonour, isBonus, isTerminal,
+  isWind, isDragon,
 } from './tiles.js';
 import { DeclaredMeld, GameConfig } from './game-state.js';
 
@@ -388,7 +389,7 @@ function isKnitting(tiles: readonly Tile[]): boolean {
 
 /**
  * Crocheting (triple knitting): four triples, each one tile of the same number
- * from all three suits, plus a pair of same-numbered tiles (any suits, OQ-13b).
+ * from all three suits, plus a pair of same-numbered tiles from two different suits.
  * All suited, no honours. Gated behind `knittingEnabled`.
  */
 function isCrocheting(tiles: readonly Tile[]): boolean {
@@ -408,11 +409,9 @@ function isCrocheting(tiles: readonly Tile[]): boolean {
 }
 
 function canFormTriplesWithPair(bam: number[], chr: number[], cir: number[], pairValue: number): boolean {
-  // Remove two tiles at pairValue (a same-numbered pair), trying every suit combination.
+  // Remove two tiles at pairValue, one from each of two different suits.
   const arrays = [bam, chr, cir];
-  const combos: number[][] = [];
-  for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) combos.push([i, j]);
-  for (const [i, j] of combos) {
+  for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
     const a = arrays.map(x => x.slice());
     if ((a[i!]![pairValue] ?? 0) < 1) continue;
     a[i!]![pairValue]!--;
@@ -430,6 +429,66 @@ function triplesConsumeAll(bam: number[], chr: number[], cir: number[]): boolean
     if (a !== b || b !== c) return false; // triples need equal counts across suits
   }
   return true;
+}
+
+function countByKey(tiles: readonly Tile[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const t of tiles) m.set(tileKey(t), (m.get(tileKey(t)) ?? 0) + 1);
+  return m;
+}
+
+/** Windy Dragons: pungs of any two dragons + a pair of each of the four winds. */
+export function isWindyDragons(tiles: readonly Tile[]): boolean {
+  if (tiles.some(isSuited)) return false;
+  const counts = countByKey(tiles);
+  let dragonPungs = 0, windPairs = 0;
+  for (const [k, c] of counts) {
+    if (k.startsWith('dragon:')) { if (c !== 3) return false; dragonPungs++; }
+    else if (k.startsWith('wind:')) { if (c !== 2) return false; windPairs++; }
+    else return false;
+  }
+  return dragonPungs === 2 && windPairs === 4;
+}
+
+/** Dragonfly: one of each dragon + a pung in each suit + any pair. */
+export function isDragonfly(tiles: readonly Tile[]): boolean {
+  if (tiles.some(isWind)) return false;
+  const dragons = tiles.filter(isDragon);
+  if (dragons.length !== 3 || new Set(dragons.map(tileKey)).size !== 3) return false;
+  const suited = tiles.filter(isSuited);
+  if (suited.length !== 11) return false; // 3 pungs (9) + pair (2)
+  // Each suit must contribute a pung; one suit additionally carries the pair.
+  const perSuit: Record<Suit, number[]> = { bamboo: emptySuitArray(), characters: emptySuitArray(), circles: emptySuitArray() };
+  for (const t of suited) if (isSuited(t)) perSuit[t.suit][t.value] = (perSuit[t.suit][t.value] ?? 0) + 1;
+  let pairsFound = 0;
+  for (const suit of ['bamboo', 'characters', 'circles'] as Suit[]) {
+    const arr = perSuit[suit];
+    let pung = 0, pair = 0, other = 0;
+    for (let i = 1; i <= 9; i++) {
+      const c = arr[i] ?? 0;
+      if (c === 0) continue;
+      if (c === 3) pung++;
+      else if (c === 2) pair++;
+      else other++;
+    }
+    if (other > 0) return false;
+    if (pung !== 1) return false;       // exactly one pung per suit
+    pairsFound += pair;
+  }
+  return pairsFound === 1;
+}
+
+/**
+ * Windy Dragons and Dragonfly are not four sets and a pair, yet may use claimed
+ * sets. Declared melds are folded back in (a kong counts as three) and the same
+ * shape test applied, for the meld types each hand allows.
+ */
+function isMeldedSpecialWin(hand: readonly Tile[], melds: readonly DeclaredMeld[]): boolean {
+  const tiles = [...hand, ...melds.flatMap(m => m.tiles.slice(0, 3))];
+  if (tiles.length !== 14) return false;
+  const windy = melds.every(m => m.type === 'pung' && isDragon(m.tiles[0]!)) && isWindyDragons(tiles);
+  const fly = melds.every(m => m.type !== 'chow' && isSuited(m.tiles[0]!)) && isDragonfly(tiles);
+  return windy || fly;
 }
 
 function isNonStandardSpecialWin(tiles: readonly Tile[], config: GameConfig): boolean {
@@ -459,7 +518,10 @@ export function isWinningHand(
   // Standard 4+1 wins (covers the great majority of limit hands too).
   if (decomposeStandard(hand, meldsNeeded).length > 0) return true;
 
-  // Non-standard winning shapes require a fully concealed hand.
+  // Windy Dragons and Dragonfly, with or without claimed sets.
+  if (isMeldedSpecialWin(hand, declaredMelds)) return true;
+
+  // The other non-standard shapes require a fully concealed hand.
   if (declaredMelds.length === 0 && isNonStandardSpecialWin(hand, config)) return true;
 
   return false;

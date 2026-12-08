@@ -36,7 +36,7 @@ import {
   isFlower, isSeason, tileKey, sameInstance,
 } from './tiles.js';
 import { DeclaredMeld, GameConfig, SeatIndex } from './game-state.js';
-import {
+import { isWindyDragons, isDragonfly,
   decomposeStandard, StandardDecomposition,
   WinContext,
 } from './hand-evaluator.js';
@@ -376,15 +376,14 @@ function detectGroupSpecials(hand: FullHand, input: ScoreInput, cfg: ScoringConf
     hits.push({ name: 'All Kongs (Fourfold Plenty)', score: cfg.limit, priority: PRIORITY.allKongs });
   }
 
-  // Three Great Scholars: pung/kong of all three dragons + one further suited meld
-  // + a pair of any suit or of a wind.
+  // Three Great Scholars: pung/kong of all three dragons + one further set of
+  // anything (winds too) + a pair of any suit or of a wind. With no suited tile
+  // at all it is All Winds and Dragons instead.
   const dragonMelds = groups.filter(g => (g.kind === 'pung' || g.kind === 'kong') && isDragon(g.tiles[0]!));
   const dragonKinds = new Set(dragonMelds.map(g => tileKey(g.tiles[0]!)));
   if (dragonKinds.size === 3) {
     const otherMelds = groups.filter(g => !((g.kind === 'pung' || g.kind === 'kong') && isDragon(g.tiles[0]!)));
-    const fourthAndPairFit = otherMelds.length === 1 &&
-      isSuited(otherMelds[0]!.tiles[0]!) && (isSuited(pair[0]!) || isWind(pair[0]!));
-    if (fourthAndPairFit) hits.push({ name: 'Three Great Scholars', score: cfg.limit, priority: PRIORITY.bespokePungHand });
+    if (otherMelds.length === 1 && all.some(isSuited)) hits.push({ name: 'Three Great Scholars', score: cfg.limit, priority: PRIORITY.bespokePungHand });
   }
 
   // Imperial Jade: all tiles green + a pung/kong of Green Dragons + a green-bamboo pair.
@@ -461,7 +460,7 @@ function detectConcealedSpecials(tiles: readonly Tile[], input: ScoreInput, cfg:
   if (isThirteenWonders(tiles)) hits.push({ name: 'Unique Wonder', score: cfg.doubleLimit, priority: P });
   if (isWindyDragons(tiles)) hits.push({ name: 'Windy Dragons', score: cfg.limit, priority: P });
   if (isDragonfly(tiles)) hits.push({ name: 'Dragonfly', score: cfg.halfLimit, priority: P });
-  if (isNineGates(tiles)) hits.push({ name: 'Gates of Heaven (Nine Chances)', score: cfg.limit, priority: P });
+  if (isNineGates(tiles, input.winningTile)) hits.push({ name: 'Gates of Heaven (Nine Chances)', score: cfg.limit, priority: P });
   if (input.gameConfig.knittingEnabled) {
     // Half-limit, not limit: reclassified 2026-06-17 (DECISIONS.md; MJrules.md special-hands table).
     if (isKnitting(tiles)) hits.push({ name: 'Knitting', score: cfg.halfLimit, priority: P });
@@ -593,53 +592,12 @@ function isThirteenWonders(tiles: readonly Tile[]): boolean {
   return counts.size === 13 && doubled === 1;
 }
 
-/** Windy Dragons: pungs of any two dragons + a pair of each of the four winds. */
-export function isWindyDragons(tiles: readonly Tile[]): boolean {
-  if (tiles.some(isSuited)) return false;
-  const counts = countByKey(tiles);
-  let dragonPungs = 0, windPairs = 0;
-  for (const [k, c] of counts) {
-    if (k.startsWith('dragon:')) { if (c !== 3) return false; dragonPungs++; }
-    else if (k.startsWith('wind:')) { if (c !== 2) return false; windPairs++; }
-    else return false;
-  }
-  return dragonPungs === 2 && windPairs === 4;
-}
-
-/** Dragonfly: one of each dragon + a pung in each suit + any pair. */
-export function isDragonfly(tiles: readonly Tile[]): boolean {
-  if (tiles.some(isWind)) return false;
-  const dragons = tiles.filter(isDragon);
-  if (dragons.length !== 3 || new Set(dragons.map(tileKey)).size !== 3) return false;
-  const suited = tiles.filter(isSuited);
-  if (suited.length !== 11) return false; // 3 pungs (9) + pair (2)
-  // Each suit must contribute a pung; one suit additionally carries the pair.
-  const perSuit: Record<Suit, number[]> = { bamboo: emptyVals(), characters: emptyVals(), circles: emptyVals() };
-  for (const t of suited) if (isSuited(t)) perSuit[t.suit][t.value] = (perSuit[t.suit][t.value] ?? 0) + 1;
-  let pairsFound = 0;
-  for (const suit of ['bamboo', 'characters', 'circles'] as Suit[]) {
-    const arr = perSuit[suit];
-    let pung = 0, pair = 0, other = 0;
-    for (let i = 1; i <= 9; i++) {
-      const c = arr[i] ?? 0;
-      if (c === 0) continue;
-      if (c === 3) pung++;
-      else if (c === 2) pair++;
-      else other++;
-    }
-    if (other > 0) return false;
-    if (pung !== 1) return false;       // exactly one pung per suit
-    pairsFound += pair;
-  }
-  return pairsFound === 1;
-}
-
 /**
  * Gates of Heaven (Nine Gates): pung of 1s + pung of 9s + each of 2..8 present,
- * all one suit, with the completing tile a 2-8 (not a 1 or 9). So exactly:
+ * all one suit, with the winning tile the extra 2-8. So:
  * v[1]===3 && v[9]===3 && every v[2..8] in {1,2} with exactly one ===2.
  */
-function isNineGates(tiles: readonly Tile[]): boolean {
+function isNineGates(tiles: readonly Tile[], winningTile: Tile): boolean {
   if (tiles.length !== 14) return false;
   if (!tiles.every(isSuited)) return false;
   if (suitedSuits(tiles).size !== 1) return false;
@@ -652,7 +610,10 @@ function isNineGates(tiles: readonly Tile[]): boolean {
     if (c === 2) doubled++;
     else if (c !== 1) return false; // each of 2..8 present exactly once or twice
   }
-  return doubled === 1; // exactly one of 2..8 completed the hand
+  if (doubled !== 1) return false;
+  // The winning tile must be that extra 2..8, so the 13 before it were
+  // 111 2345678 999.
+  return isSuited(winningTile) && v[winningTile.value] === 2;
 }
 
 /**
@@ -720,7 +681,7 @@ export function isCrocheting(tiles: readonly Tile[]): boolean {
 
 function crochetTriples(bam: number[], chr: number[], cir: number[], pairValue: number): boolean {
   const arrays = [bam, chr, cir];
-  for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) {
+  for (const [i, j] of [[0, 1], [0, 2], [1, 2]] as const) {
     const a = arrays.map(x => x.slice());
     if ((a[i]![pairValue] ?? 0) < 1) continue;
     a[i]![pairValue]!--;

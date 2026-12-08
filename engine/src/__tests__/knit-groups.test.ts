@@ -52,9 +52,9 @@ describe('knitGroups: crocheting', () => {
     expect(show(r.groups)).toEqual(['b2 c2 o2', 'b6 c6 o6', 'c4 o4', 'b7 o1', 'E R']);
   });
 
-  it('shows one identical two and throws the spare copy', () => {
+  it('does not pair identical tiles: spare copies go last', () => {
     const r = knitGroups(hand('b4 b4 b4 c8'), 'crocheting');
-    expect(show(r.groups)).toEqual(['b4 b4', 'c8', 'b4']);
+    expect(show(r.groups)).toEqual(['b4 c8', 'b4 b4']);
   });
 });
 
