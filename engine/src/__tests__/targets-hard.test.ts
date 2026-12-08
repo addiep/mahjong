@@ -263,8 +263,8 @@ describe('4.6b partial fingerprints', () => {
   it('Buried Treasure: measures the best suit, ignoring the others', () => {
     const conc = [chr(1), chr(2), chr(3), chr(4), chr(5), chr(6), ...pr(chr, 9), bam(1), bam(5), dragon('red')];
     const a = assessment('Buried Treasure', view(conc));
-    expect(a.inPlace).toBe(8);   // two chows + a pair; the bamboo and dragon count for nothing
-    expect(a.away).toBe(6);
+    expect(a.inPlace).toBe(9);   // two chows + a pair + the lone dragon; bamboo counts for nothing
+    expect(a.away).toBe(5);
   });
 
   it('All Kongs is measured against eighteen tiles, so it starts absurdly far away', () => {
@@ -286,12 +286,12 @@ describe('4.6b partial fingerprints', () => {
     expect(a.away).toBe(6);      // a white pung (3) + a bamboo meld (3)
   });
 
-  it('Three Great Scholars: a declared suited meld fixes the suit of the pair', () => {
+  it('Three Great Scholars: the pair need not match the fourth meld', () => {
     const melds = [pung(x3(bam, 2))];
     const withBam = assessment('Three Great Scholars', view([...D3('red'), ...D3('green'), ...D3('white'), ...pr(bam, 7)], melds));
     const withChr = assessment('Three Great Scholars', view([...D3('red'), ...D3('green'), ...D3('white'), ...pr(chr, 7)], melds));
     expect(withBam.away).toBe(0);
-    expect(withChr.away).toBe(2);   // the characters pair cannot serve a bamboo fourth meld
+    expect(withChr.away).toBe(0);
   });
 
   it('Windy Dragons: three wind pairs and one dragon pung is five away', () => {

@@ -43,14 +43,15 @@ const score = (o: Partial<ScoreInput> & { concealed: readonly Tile[]; winningTil
 // ─── Base-point arithmetic (under the limit) ──────────────────────────────
 describe('normal scoring — base points and doublings', () => {
   it('scores a clean self-drawn hand with one major pung + a chow', () => {
-    // pungs Red-dragon, B2, B7 + chow B4B5B6 + pair B9, self-drawn.
-    const concealed = [...D3('red'), ...x3(B, 2), ...x3(B, 7), B(4), B(5), B(6), ...pr(B, 9)];
-    const r = score({ concealed, winningTile: concealed[10]! }); // a B5 (in the chow)
-    // base: Dred pung 8 + B2 pung 4 + B7 pung 4 + chow 0 + pair 0 + going 20 + live wall 2 = 38
-    expect(r.basePoints).toBe(38);
-    // doublings: dragon meld (Dred) 1 + clean 1 + all concealed 1 = 3
-    expect(r.doublings).toBe(3);
-    expect(r.total).toBe(304);
+    // pungs Red-dragon, B2, B7 (exposed) + chow B4B5B6 + pair B9, self-drawn.
+    const declaredMelds = [dm('pung', x3(B, 7))];
+    const concealed = [...D3('red'), ...x3(B, 2), B(4), B(5), B(6), ...pr(B, 9)];
+    const r = score({ declaredMelds, concealed, winningTile: concealed[7]! }); // a B5 (in the chow)
+    // base: Dred pung 8 + B2 pung 4 + B7 exposed 2 + chow 0 + pair 0 + going 20 + live wall 2 = 36
+    expect(r.basePoints).toBe(36);
+    // doublings: dragon meld (Dred) 1 + clean 1 = 2
+    expect(r.doublings).toBe(2);
+    expect(r.total).toBe(144);
     expect(r.specialHand).toBeNull();
   });
 
@@ -61,8 +62,8 @@ describe('normal scoring — base points and doublings', () => {
     const self = score({ declaredMelds: declared, concealed, winningTile: concealed[0]! });
     // base: B5 exp 2 + B7 exp 2 + B2 concealed 4 + chow 0 + pair 0 + going 20 + live wall 2 = 30
     expect(self.basePoints).toBe(30);
-    expect(self.doublings).toBe(4); // clean ×1 + purity ×3
-    expect(self.total).toBe(480);
+    expect(self.doublings).toBe(3); // purity ×3
+    expect(self.total).toBe(240);
 
     // discard: pung B2 exposed (2) and no live-wall bonus
     const disc = score({
@@ -71,7 +72,7 @@ describe('normal scoring — base points and doublings', () => {
     });
     // base: 2 + 2 + 2 + 0 + going 20 = 26
     expect(disc.basePoints).toBe(26);
-    expect(disc.total).toBe(416);
+    expect(disc.total).toBe(208);
   });
 
   it('folds flat per-flower points into base, on top of the complete-set doubling (2026-07-10 change)', () => {
@@ -85,38 +86,41 @@ describe('normal scoring — base points and doublings', () => {
     expect(r.basePoints).toBe(42);                  // 26 melds/going + 4 flowers × 4 pts, folded in
     expect(r.lines.filter(l => l.label === 'flower')).toHaveLength(4);
     expect(r.bonusTileCount).toBe(4);
-    expect(r.doublings).toBe(7);                    // clean 1 + bouquet flowers 3 + purity 3
+    expect(r.doublings).toBe(6);                    // bouquet flowers 3 + purity 3
     expect(r.doublingLines.some(l => l.label === 'bouquet (flowers)')).toBe(true);
     expect(r.total).toBe(1000);                      // 42 × 128 = 5376, capped at limit
   });
 
   it('doubles a bonus tile\'s points along with the rest of the hand, not just the base (2026-07-10)', () => {
-    // Same hand as the very first test in this file (base 38, doublings 3,
-    // total 304), plus one flower -- no complete set, so no extra doubling.
+    // Same hand as the very first test in this file (base 36, doublings 2,
+    // total 144), plus one flower -- no complete set, so no extra doubling.
     // If bonus points were still added AFTER doubling (the old design), total
-    // would be 304 + 4 = 308. Folded in BEFORE doubling, it is (38 + 4) × 8.
-    const concealed = [...D3('red'), ...x3(B, 2), ...x3(B, 7), B(4), B(5), B(6), ...pr(B, 9)];
-    const r = score({ concealed, winningTile: concealed[10]!, bonusTiles: [FL('plum')] });
-    expect(r.basePoints).toBe(42);
-    expect(r.doublings).toBe(3);
-    expect(r.total).toBe(336); // (38 + 4) × 8, NOT 304 + 4 = 308
+    // would be 144 + 4 = 148. Folded in BEFORE doubling, it is (36 + 4) × 4.
+    const declaredMelds = [dm('pung', x3(B, 7))];
+    const concealed = [...D3('red'), ...x3(B, 2), B(4), B(5), B(6), ...pr(B, 9)];
+    const r = score({ declaredMelds, concealed, winningTile: concealed[7]!, bonusTiles: [FL('plum')] });
+    expect(r.basePoints).toBe(40);
+    expect(r.doublings).toBe(2);
+    expect(r.total).toBe(160); // (36 + 4) × 4, NOT 144 + 4 = 148
   });
 
   it('scores a seat-wind pair', () => {
     // seat wind = South; pung B2, B3, B5 + chow B6B7B8 + pair of South.
-    const concealed = [...x3(B, 2), ...x3(B, 3), ...x3(B, 5), B(6), B(7), B(8), ...Wp('south')];
-    const r = score({ concealed, winningTile: concealed[0]! });
-    // base: 4 + 4 + 4 + chow 0 + South pair 2 + going 20 + live wall 2 = 36
-    expect(r.basePoints).toBe(36);
+    const declaredMelds = [dm('pung', x3(B, 2))];
+    const concealed = [...x3(B, 3), ...x3(B, 5), B(6), B(7), B(8), ...Wp('south')];
+    const r = score({ declaredMelds, concealed, winningTile: concealed[0]! });
+    // base: 2 + 4 + 4 + chow 0 + South pair 2 + going 20 + live wall 2 = 34
+    expect(r.basePoints).toBe(34);
   });
 
   it('prevailing wind pair scores like an own-wind pair (rule change, Todo C 2026-07-02)', () => {
     // seat wind = South (=own wind); prevailing = East.
     // pair of East (prevailing only, not own) scores the 2-point pair.
-    const concealed = [...x3(B, 2), ...x3(B, 3), ...x3(B, 5), B(6), B(7), B(8), W('east'), W('east')];
-    const r = score({ concealed, winningTile: concealed[0]!, seatWind: 'south' });
-    // base: 4 + 4 + 4 + chow 0 + East pair 2 + going 20 + live wall 2 = 36
-    expect(r.basePoints).toBe(36);
+    const declaredMelds = [dm('pung', x3(B, 2))];
+    const concealed = [...x3(B, 3), ...x3(B, 5), B(6), B(7), B(8), W('east'), W('east')];
+    const r = score({ declaredMelds, concealed, winningTile: concealed[0]!, seatWind: 'south' });
+    // base: 2 + 4 + 4 + chow 0 + East pair 2 + going 20 + live wall 2 = 34
+    expect(r.basePoints).toBe(34);
   });
 });
 
@@ -125,8 +129,8 @@ describe('wind of the round doublings', () => {
   it('pung of the prevailing wind earns one doubling', () => {
     // seat South, prevailing East; concealed pung of East winds.
     const east3 = [W('east'), W('east'), W('east')];
-    const tiles = [...east3, ...x3(B, 3), B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
-    const r = score({ concealed: tiles, winningTile: tiles[5]!, seatWind: 'south', prevailingWind: 'east' });
+    const tiles = [...east3, B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
+    const r = score({ declaredMelds: [dm('pung', x3(B, 3))], concealed: tiles, winningTile: tiles[3]!, seatWind: 'south', prevailingWind: 'east' });
     expect(r.doublingLines.some(l => l.label === 'pung/kong of the wind of the round' && l.doublings === 1)).toBe(true);
     // Not also counted as own wind (seat is South).
     expect(r.doublingLines.some(l => l.label === 'pung/kong of dragon or own wind')).toBe(false);
@@ -134,16 +138,16 @@ describe('wind of the round doublings', () => {
 
   it('pung of a wind that is both seat and round wind earns two doublings', () => {
     const east3 = [W('east'), W('east'), W('east')];
-    const tiles = [...east3, ...x3(B, 3), B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
-    const r = score({ concealed: tiles, winningTile: tiles[5]!, seatWind: 'east', prevailingWind: 'east', seat: 0 as SeatIndex });
+    const tiles = [...east3, B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
+    const r = score({ declaredMelds: [dm('pung', x3(B, 3))], concealed: tiles, winningTile: tiles[3]!, seatWind: 'east', prevailingWind: 'east', seat: 0 as SeatIndex });
     expect(r.doublingLines.some(l => l.label === 'pung/kong of dragon or own wind' && l.doublings === 1)).toBe(true);
     expect(r.doublingLines.some(l => l.label === 'pung/kong of the wind of the round' && l.doublings === 1)).toBe(true);
   });
 
   it('pung of a non-prevailing, non-seat wind earns no wind doubling', () => {
     const north3 = [W('north'), W('north'), W('north')];
-    const tiles = [...north3, ...x3(B, 3), B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
-    const r = score({ concealed: tiles, winningTile: tiles[5]!, seatWind: 'south', prevailingWind: 'east' });
+    const tiles = [...north3, B(4), B(5), B(6), ...x3(B, 7), ...pr(B, 9)];
+    const r = score({ declaredMelds: [dm('pung', x3(B, 3))], concealed: tiles, winningTile: tiles[3]!, seatWind: 'south', prevailingWind: 'east' });
     expect(r.doublingLines.some(l => l.label.includes('wind'))).toBe(false);
   });
 });
@@ -287,8 +291,14 @@ describe('rule-change special hands', () => {
     expect(r.total).toBe(1000);
   });
 
-  it('Buried Treasure NOT awarded when the hand has honours', () => {
+  it('Buried Treasure allows Winds and Dragons with the one suit', () => {
     const tiles = [...x3(B, 2), B(4), B(5), B(6), ...x3(B, 7), ...D3('red'), ...Dp('green')];
+    const r = score({ concealed: tiles, winningTile: tiles[0]! });
+    expect(r.specialHand).toBe('Buried Treasure');
+  });
+
+  it('Buried Treasure NOT awarded across two suits', () => {
+    const tiles = [...x3(B, 2), B(4), B(5), B(6), ...x3(C, 7), ...D3('red'), ...Dp('green')];
     const r = score({ concealed: tiles, winningTile: tiles[0]! });
     expect(r.specialHand).not.toBe('Buried Treasure');
   });
@@ -308,11 +318,12 @@ describe('rule-change special hands', () => {
     expect(r.total).toBe(1000);
   });
 
-  it('Three Great Scholars requires the 4th meld and pair to share a suit (negative)', () => {
-    // dragons pungs + a bamboo chow + a CHARACTERS pair -> different suits -> not TGS.
-    const concealed = [...D3('red'), ...D3('green'), ...D3('white'), B(1), B(2), B(3), ...pr(C, 5)];
-    const r = score({ concealed, winningTile: concealed[0]! });
-    expect(r.specialHand).not.toBe('Three Great Scholars');
+  it('Three Great Scholars allows a pair from a different suit or of winds', () => {
+    for (const pair of [pr(C, 5), [W('east'), W('east')]]) {
+      const concealed = [...D3('red'), ...D3('green'), ...D3('white'), B(1), B(2), B(3), ...pair];
+      const r = score({ concealed, winningTile: concealed[0]! });
+      expect(r.specialHand).toBe('Three Great Scholars');
+    }
   });
 
   it('Chinese Odds (one suit, all odd values, pungs + pair)', () => {

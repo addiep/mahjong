@@ -311,8 +311,9 @@ function scoreNormalReading(hand: FullHand, input: ScoreInput, cfg: ScoringConfi
   const hasHonour = all.some(isHonour);
   const hasSuited = all.some(isSuited);
 
-  // Clean hand: suited tiles all one suit (honours permitted); needs at least one suited tile.
-  if (hasSuited && suits.size <= 1) addDouble('clean hand', 1);
+  // Clean hand: suited tiles all one suit with some Winds or Dragons (×1).
+  // Without any, it is a purity hand instead (below), not both.
+  if (hasSuited && hasHonour && suits.size === 1) addDouble('clean hand', 1);
 
   // All concealed: no exposed groups at all (self-draw, no exposed melds).
   if (hand.groups.every(g => g.concealed)) addDouble('all concealed', 1);
@@ -323,8 +324,7 @@ function scoreNormalReading(hand: FullHand, input: ScoreInput, cfg: ScoringConfi
     addDouble('special winning circumstance', 1);
   }
 
-  // Purity: clean hand in one suit, no Winds or Dragons (×3).
-  // Stricter than the ×1 clean-hand doubling (which permits W/D); a purity hand earns both.
+  // Purity: one suit, no Winds or Dragons (×3 in all, 2026-12-08).
   if (hasSuited && !hasHonour && suits.size === 1) {
     addDouble('purity', 3);
   }
@@ -370,26 +370,21 @@ function detectGroupSpecials(hand: FullHand, input: ScoreInput, cfg: ScoringConf
   const noChows = groups.every(g => g.kind !== 'chow');
   const fullyConcealed = groups.every(g => g.concealed);
   const all = allTilesOf(hand);
-  const hasHonour = all.some(isHonour);
 
   // All Kongs (Fourfold Plenty): four kongs + a pair; the suited tiles must be one suit.
   if (groups.length === 4 && groups.every(g => g.kind === 'kong') && suitedSuits(all).size <= 1) {
     hits.push({ name: 'All Kongs (Fourfold Plenty)', score: cfg.limit, priority: PRIORITY.allKongs });
   }
 
-  // Three Great Scholars: pung/kong of all three dragons + one further meld + a pair,
-  // where the further (non-dragon) meld AND the pair are of the same suit.
+  // Three Great Scholars: pung/kong of all three dragons + one further suited meld
+  // + a pair of any suit or of a wind.
   const dragonMelds = groups.filter(g => (g.kind === 'pung' || g.kind === 'kong') && isDragon(g.tiles[0]!));
   const dragonKinds = new Set(dragonMelds.map(g => tileKey(g.tiles[0]!)));
   if (dragonKinds.size === 3) {
     const otherMelds = groups.filter(g => !((g.kind === 'pung' || g.kind === 'kong') && isDragon(g.tiles[0]!)));
-    // Exactly one further meld; collect its suit plus the pair's suit; they must match (and be a suit).
-    const sameSuitFourth = otherMelds.length === 1 && (() => {
-      const m0 = otherMelds[0]!.tiles[0]!;
-      const p0 = pair[0]!;
-      return isSuited(m0) && isSuited(p0) && (m0 as { suit: Suit }).suit === (p0 as { suit: Suit }).suit;
-    })();
-    if (sameSuitFourth) hits.push({ name: 'Three Great Scholars', score: cfg.limit, priority: PRIORITY.bespokePungHand });
+    const fourthAndPairFit = otherMelds.length === 1 &&
+      isSuited(otherMelds[0]!.tiles[0]!) && (isSuited(pair[0]!) || isWind(pair[0]!));
+    if (fourthAndPairFit) hits.push({ name: 'Three Great Scholars', score: cfg.limit, priority: PRIORITY.bespokePungHand });
   }
 
   // Imperial Jade: all tiles green + a pung/kong of Green Dragons + a green-bamboo pair.
@@ -403,9 +398,9 @@ function detectGroupSpecials(hand: FullHand, input: ScoreInput, cfg: ScoringConf
     }
   }
 
-  // Buried Treasure: fully concealed CLEAN hand in a single suit, no honours, no kongs.
-  // Chows are allowed. (Self-draw of the winning tile is implied by fully concealed.)
-  if (fullyConcealed && suitedSuits(all).size === 1 && !hasHonour && groups.every(g => g.kind !== 'kong')) {
+  // Buried Treasure: fully concealed CLEAN hand (one suit, Winds and Dragons allowed),
+  // no kongs. Chows are allowed. (Self-draw of the winning tile is implied by fully concealed.)
+  if (fullyConcealed && suitedSuits(all).size === 1 && groups.every(g => g.kind !== 'kong')) {
     hits.push({ name: 'Buried Treasure', score: cfg.limit, priority: PRIORITY.buriedTreasure });
   }
 

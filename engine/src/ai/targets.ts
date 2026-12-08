@@ -811,8 +811,8 @@ const allKongs: TargetSpec = {
 };
 
 // ── Three Great Scholars ──────────────────────────────────────────────────────
-// Pungs/kongs of all three dragons + one further meld (pung, kong or chow) +
-// a pair, the further meld and the pair both of the same suit.
+// Pungs/kongs of all three dragons + one further suited meld (pung, kong or
+// chow) + a pair of any suit or of a wind.
 
 const threeGreatScholars: TargetSpec = {
   name: 'Three Great Scholars',
@@ -828,7 +828,7 @@ const threeGreatScholars: TargetSpec = {
       if (!f) return finish(this, ctx.cfg, blockedResult());
       if (isDragon(f) && isSetMeld(m)) dragonMelds.push(m);
       else if (isSuited(f)) suitedMelds.push(m);
-      else return finish(this, ctx.cfg, blockedResult()); // a wind meld cannot appear
+      else return finish(this, ctx.cfg, blockedResult()); // the fourth meld must be suited
     }
     if (suitedMelds.length > 1 || dragonMelds.length > 3) return finish(this, ctx.cfg, blockedResult());
 
@@ -854,25 +854,42 @@ const threeGreatScholars: TargetSpec = {
       }
     }
 
-    // The fourth meld and the pair share a suit. A declared suited meld fixes it.
+    // A suited fourth meld (a declared one settles it) plus a pair of any suit
+    // or wind. The pair may share the meld's suit or sit elsewhere.
     const suitedMeld = suitedMelds[0];
-    const suitOptions: Suit[] = suitedMeld
-      ? [(suitedMeld.tiles[0] as { suit: Suit }).suit]
-      : [...SUITS];
+    const suitOptions: Suit[] = suitedMeld ? [] : [...SUITS];
+    const pairOutside = (suit: Suit | null): { size: number; key: TileKey | null } => {
+      let size = 0;
+      let key: TileKey | null = null;
+      for (const t of view.concealed) {
+        if (isDragon(t) || (isSuited(t) && t.suit === suit)) continue;
+        const k = tileKey(t);
+        const n = Math.min(counts.get(k) ?? 0, 2);
+        if (n > size) { size = n; key = k; }
+      }
+      return { size, key };
+    };
 
     let bestSuited = -1;
     let bestSuit: Suit | null = null;
-    for (const suit of suitOptions) {
-      const usable = usableInSuit(vec, suit, {
-        setsNeeded: suitedMeld ? 0 : 1, allowChow: true, needPair: true,
-      });
-      const total = (suitedMeld ? 3 : 0) + usable;
-      if (total > bestSuited) { bestSuited = total; bestSuit = suit; }
+    let bestPairKey: TileKey | null = null;
+    for (const suit of suitedMeld ? [null] : suitOptions) {
+      const outside = pairOutside(suit);
+      let total = (suitedMeld ? 3 : 0) + outside.size;
+      let pairKey = outside.key;
+      if (suit) {
+        const setOnly = usableInSuit(vec, suit, { setsNeeded: 1, allowChow: true, needPair: false });
+        const together = usableInSuit(vec, suit, { setsNeeded: 1, allowChow: true, needPair: true });
+        total = Math.max(setOnly + outside.size, together);
+        if (together > setOnly + outside.size) pairKey = null;
+      }
+      if (total > bestSuited) { bestSuited = total; bestSuit = suit; bestPairKey = pairKey; }
     }
 
-    if (bestSuit) {
-      for (const t of view.concealed) if (isSuited(t) && t.suit === bestSuit) keep.push(tileKey(t));
-      if (suitedMeld) for (const t of suitedMeld.tiles.slice(0, 3)) keep.push(tileKey(t));
+    if (bestSuit) for (const t of view.concealed) if (isSuited(t) && t.suit === bestSuit) keep.push(tileKey(t));
+    if (suitedMeld) for (const t of suitedMeld.tiles.slice(0, 3)) keep.push(tileKey(t));
+    if (bestPairKey) {
+      for (let i = 0; i < Math.min(counts.get(bestPairKey) ?? 0, 2); i++) keep.push(bestPairKey);
     }
 
     const inPlace = dragonInPlace + Math.max(0, bestSuited);
@@ -1035,8 +1052,8 @@ const runPungAndPair: TargetSpec = {
 };
 
 // ── Buried Treasure ───────────────────────────────────────────────────────────
-// Fully concealed one-suit hand: four melds + a pair, chows allowed, no kongs,
-// every tile self-drawn including the winning tile. This is the hand that needs
+// Fully concealed clean hand (one suit, honours allowed): four melds + a pair,
+// chows allowed, no kongs, every tile self-drawn including the winning tile. This is the hand that needs
 // the real carving search -- there is no fixed tile set to compare against.
 
 const buriedTreasure: TargetSpec = {
@@ -1052,13 +1069,17 @@ const buriedTreasure: TargetSpec = {
       let bestUsable = 0;
       let bestSuit: Suit | null = null;
       for (const suit of SUITS) {
-        const u = usableInSuit(vec, suit, { setsNeeded: 4, allowChow: true, needPair: true });
+        const u = usableInSuit(vec, suit, { setsNeeded: 4, allowChow: true, needPair: true }, true);
         if (u > bestUsable) { bestUsable = u; bestSuit = suit; }
       }
       const keep: TileKey[] = [];
       const seek: TileKey[] = [];
       if (bestSuit) {
-        for (const t of view.concealed) if (isSuited(t) && t.suit === bestSuit) keep.push(tileKey(t));
+        const held = countsByKey(view.concealed);
+        for (const t of view.concealed) {
+          // The chosen suit, plus any Wind or Dragon already paired.
+          if (isSuited(t) ? t.suit === bestSuit : (held.get(tileKey(t)) ?? 0) >= 2) keep.push(tileKey(t));
+        }
         for (let v = 1; v <= 9; v++) {
           const k = sKey(bestSuit, v);
           if (ctx.copiesLeft(k) > 0) seek.push(k);
