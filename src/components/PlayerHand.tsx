@@ -194,14 +194,9 @@ export function PlayerHand({
     if (!winOffered) setConfirmingWin(false);
   }, [winOffered]);
 
-  const hint = isDiscarding
-    ? (selectedId ? 'tap again to discard, or drag up' : 'tap a tile to select, or drag up to discard')
-    : 'drag tiles to rearrange';
-
   return (
-    <div className={`${styles.wrap} ${isDiscarding ? styles.discarding : ''}`}>
+    <div className={styles.wrap}>
       <div className={styles.toolbar}>
-        <span className={styles.hint}>{hint}</span>
         {onDeclareWin && !confirmingWin && (
           <button
             type="button"

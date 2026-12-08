@@ -11,6 +11,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Holds the buttons' height, so the hand does not jump when one appears. */
+  min-height: 24px;
   font-size: 12px;
   color: var(--text-dim);
 }
@@ -48,10 +50,6 @@
   0%, 100% { box-shadow: 0 0 8px rgba(194, 54, 43, 0.5); }
   50% { box-shadow: 0 0 16px rgba(194, 54, 43, 0.9); }
 }
-
-.hint { color: var(--text-dim); font-size: 11px; }
-
-.discarding .hint { color: var(--accent); }
 
 .row {
   display: flex;
