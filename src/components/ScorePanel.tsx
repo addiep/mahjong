@@ -3,8 +3,8 @@
  *
  * Shown at HAND_OVER. For a win: displays the winner's full hand (tiles +
  * declared melds + bonus tiles), the hand score breakdown, non-winners'
- * hand scores (exposed melds + concealed pungs), each player's bonus-tile
- * points, and running totals. For a draw: shows "Draw" with no score
+ * hand scores (exposed melds + concealed pungs) and running totals. Bonus-tile
+ * points are inside each hand score, so they have no section of their own. For a draw: shows "Draw" with no score
  * breakdown and unchanged totals.
  *
  * Playtesting round 3 (2026-06-18):
@@ -233,32 +233,6 @@ export function ScorePanel({
                     <td className={styles.numCell}>{pb.meldScore!.total} pts</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* ── Bonus tiles ── */}
-        {playerBonuses.some(pb => pb.bonus.count > 0) && (
-          <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>Bonus tiles</h3>
-            <table className={styles.table}>
-              <tbody>
-                {playerBonuses.map(pb =>
-                  pb.bonus.count > 0 ? (
-                    <tr key={pb.seat}>
-                      <td className={styles.labelCell}>{pb.name}</td>
-                      <td className={styles.numCell}>
-                        {pb.bonus.points} pts
-                        {pb.bonus.flowerCount > 0 && pb.bonus.seasonCount > 0
-                          ? ` (${pb.bonus.flowerCount}f + ${pb.bonus.seasonCount}s)`
-                          : pb.bonus.flowerCount > 0
-                          ? ` (${pb.bonus.flowerCount} flower${pb.bonus.flowerCount > 1 ? 's' : ''})`
-                          : ` (${pb.bonus.seasonCount} season${pb.bonus.seasonCount > 1 ? 's' : ''})`}
-                      </td>
-                    </tr>
-                  ) : null
-                )}
               </tbody>
             </table>
           </div>
