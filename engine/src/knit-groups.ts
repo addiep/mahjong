@@ -23,13 +23,15 @@ export interface KnitGroups {
 
 /**
  * Which views are worth offering: knitting with five or more tiles in each of
- * two suits, crocheting with four or more in all three.
+ * two suits, crocheting with two or more complete sets of three already held.
  */
 export function knitCandidates(tiles: readonly Tile[]): Record<KnitMode, boolean> {
   const counts = SUITS.map((s) => tiles.filter((t) => isSuited(t) && t.suit === s).length);
+  const sets = SUITED_VALUES.reduce<number>(
+    (n, v) => n + Math.min(...SUITS.map((s) => suitedOf(tiles, v, s).length)), 0);
   return {
     knitting: counts.filter((n) => n >= 5).length >= 2,
-    crocheting: counts.every((n) => n >= 4),
+    crocheting: sets >= 2,
   };
 }
 

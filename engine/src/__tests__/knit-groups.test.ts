@@ -64,8 +64,14 @@ describe('knitCandidates', () => {
     expect(knitCandidates(hand('b1 b2 b3 b4 b5 c1 c2 c3 c4 E'))).toEqual({ knitting: false, crocheting: false });
   });
 
-  it('offers crocheting at four tiles in all three suits', () => {
-    expect(knitCandidates(hand('b1 b2 b3 b4 c1 c2 c3 c4 o1 o2 o3 o4'))).toEqual({ knitting: false, crocheting: true });
-    expect(knitCandidates(hand('b1 b2 b3 b4 c1 c2 c3 c4 o1 o2 o3'))).toEqual({ knitting: false, crocheting: false });
+  it('offers crocheting only with two complete sets of three', () => {
+    expect(knitCandidates(hand('b1 c1 o1 b7 c7 o7 E')).crocheting).toBe(true);
+    expect(knitCandidates(hand('b1 c1 o1 b7 c7 E')).crocheting).toBe(false);
+    // Plenty of every suit, but no set: the hand that used to show C.
+    expect(knitCandidates(hand('b3 b5 b6 b6 c2 c4 c8 c8 o1 o3 o4 o8 R')).crocheting).toBe(false);
+  });
+
+  it('counts a repeated set twice', () => {
+    expect(knitCandidates(hand('b1 b1 c1 c1 o1 o1')).crocheting).toBe(true);
   });
 });
