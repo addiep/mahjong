@@ -286,6 +286,18 @@ export function defensivePenalty(
   return worst * globalScale * T.dangerScale;
 }
 
+/** Keep-value bonus for a lone dragon whose other copies are already visible (tuning.dragonSeenBonus). */
+function seenDragonBonus(state: GameState, tile: Tile, hand: readonly Tile[]): number {
+  const bonus = activeTuning().dragonSeenBonus;
+  if (bonus === 0 || !isDragon(tile)) return 0;
+  const key = tileKey(tile);
+  if (hand.filter(t => tileKey(t) === key).length !== 1) return 0;   // only a lone dragon
+  let seen = 0;
+  for (const t of state.discardPool) if (tileKey(t) === key) seen += 1;
+  for (const p of state.players) for (const m of p.melds) for (const t of m.tiles) if (tileKey(t) === key) seen += 1;
+  return bonus * seen;
+}
+
 /**
  * Choose the tile to discard: the least useful in hand, after the defensive
  * overlay. Deterministic tie-break: lowest combined value, then prefer the
@@ -306,7 +318,7 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   let bestDrawn = false;
 
   for (const t of hand) {
-    const v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table);
+    const v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table) + seenDragonBonus(state, t, hand);
     const isDrawn = justDrawn !== undefined && t.id === justDrawn;
     if (
       v < bestVal ||

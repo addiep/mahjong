@@ -14,14 +14,17 @@ import { EXPERIMENTS } from './sim-cli.js';
 
 const hands    = Number(process.argv[2] ?? 40000);
 const parallel = Number(process.argv[3] ?? 9);
+const only     = process.argv[4] ? process.argv[4].split(',') : null;
+const outFile  = process.argv[5] ?? 'overnight.md';
 
 interface Job { exp: string; label: string; knit: boolean; header?: string | undefined; row?: string | undefined; seconds?: number | undefined }
 
 const jobs: Job[] = [];
 for (const [exp, e] of Object.entries(EXPERIMENTS)) {
+  if (only && !only.includes(exp)) continue;
   for (const c of e.challengers) jobs.push({ exp, label: c.label, knit: false });
 }
-for (const c of EXPERIMENTS['specials']!.challengers) jobs.push({ exp: 'specials', label: c.label, knit: true });
+if (!only || only.includes('specials')) for (const c of EXPERIMENTS['specials']!.challengers) jobs.push({ exp: 'specials', label: c.label, knit: true });
 
 mkdirSync('sim-results', { recursive: true });
 const startedAt = Date.now();
@@ -40,7 +43,7 @@ function report(): void {
     for (const j of js) lines.push(j.row ?? `${j.label}  ... not finished`);
     lines.push('```', '');
   }
-  writeFileSync('sim-results/overnight.md', lines.join('\n'));
+  writeFileSync(`sim-results/${outFile}`, lines.join('\n'));
 }
 
 function run(job: Job): Promise<void> {

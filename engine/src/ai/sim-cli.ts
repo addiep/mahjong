@@ -51,6 +51,23 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
     question: 'Q6a. When should a messy hand give up on going clean?',
     challengers: [2, 3, 8, 12].map(n => v(`go dirty at turn ${n}`, { dirtySwitchTurn: n })),
   },
+  // --- Follow-ups after the first overnight run (dragons and winds) ---
+  'dragon-lone': {
+    question: 'F1. Keep-value of a LONE dragon (own wind and dragon pairs left alone). Current = 11; first run used 5.5 for dragons and own wind together.',
+    challengers: [3, 5.5, 7, 9, 10.5].map(n => v(`lone dragon keep ${n}`, { keep: { dragon: n } })),
+  },
+  'wind-lone': {
+    question: 'F2. Keep-value of a LONE own wind (dragons left alone). Current = 11.',
+    challengers: [3, 5.5, 7, 9, 10.5].map(n => v(`lone own wind keep ${n}`, { keep: { ownWind: n } })),
+  },
+  'dragon-pair': {
+    question: 'F3. Keep-value of a dragon PAIR (2 points, and blocks others from punging). Current = 14; honour triplet = 15.',
+    challengers: [9, 12, 14.5].map(n => v(`dragon pair keep ${n}`, { keep: { dragonPair: n } })),
+  },
+  'dragon-seen': {
+    question: 'F4. Shed a lone dragon early (keep 5.5) but hold it once copies are already out: bonus per visible copy.',
+    challengers: [2, 4, 6].map(n => v(`lone dragon 5.5 + ${n} per seen copy`, { keep: { dragon: 5.5 }, dragonSeenBonus: n })),
+  },
   'specials': {
     question: 'Q6b. How eager should I be for special hands (incl. knitting/crocheting with --knit)?',
     challengers: [

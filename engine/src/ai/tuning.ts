@@ -99,6 +99,13 @@ export interface AiTuning {
   earlyGameTurns: number;
   minGlobalScale: number;
 
+  /**
+   * Added to a LONE dragon's keep-value for each copy of that dragon already
+   * visible (discarded or in a meld): fewer copies left means a pung by someone
+   * else is less likely and a pair for me is realistic. 0 = off (current behaviour).
+   */
+  dragonSeenBonus: number;
+
   // --- Claims (claims.ts) ---
   chowMode: ChowMode;
 }
@@ -118,6 +125,7 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   fishingBonus:      0.25,
   earlyGameTurns:    12,
   minGlobalScale:    0.2,
+  dragonSeenBonus:   0,
   chowMode:          'standard',
 };
 
