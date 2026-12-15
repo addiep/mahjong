@@ -31,3 +31,4 @@ export * from './ai/assessment.js';
 export * from './ai/discard.js';
 export * from './ai/claims.js';
 export * from './ai/heuristic-controller.js';
+export * from './ai/tuning.js';

@@ -25,6 +25,7 @@ import { TableInference } from '../inference.js';
 import {
   TargetAssessment, scanTargets, buildScanContext, targetSpecByName,
 } from './targets.js';
+import { activeTuning } from './tuning.js';
 
 export type AiMode = 'clean' | 'dirty';
 
@@ -103,9 +104,10 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
 
   let best: { plan: SpecialPlan; ev: number } | null = null;
   for (const t of ranked) {
-    if (t.blocked || t.away >= P_COMPLETE.length) continue;
+    const pComplete = activeTuning().pComplete;
+    if (t.blocked || t.away >= pComplete.length) continue;
     if (t.away > turnsLeft) continue;                 // cannot finish in time
-    const ev = P_COMPLETE[t.away]! * t.score;
+    const ev = pComplete[t.away]! * t.score;
     if (!best || ev > best.ev) {
       const spec = targetSpecByName(t.name);
       best = {
@@ -119,7 +121,7 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
     }
   }
 
-  if (best && best.ev >= NORMAL_PLAN_EV * margin) return best.plan;
+  if (best && best.ev >= activeTuning().normalPlanEv * margin) return best.plan;
   return null;
 }
 
@@ -130,7 +132,7 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
  * beats the normal plan and is still feasible in the turns remaining.
  */
 export function chooseSpecialTarget(state: GameState, seat: SeatIndex): SpecialPlan | null {
-  return bestSpecialTarget(state, seat, COMMIT_MARGIN);
+  return bestSpecialTarget(state, seat, activeTuning().commitMargin);
 }
 
 /**
@@ -144,14 +146,8 @@ export function nudgeSpecialTarget(state: GameState, seat: SeatIndex): SpecialPl
 }
 
 // --- Weights (tunable) -----
-const W = {
-  tile:      1,   // each concealed tile in a suit
-  pair:      2,   // a pair (two of a kind)
-  triplet:   4,   // a concealed triplet (would-be pung)
-  adjacency: 1,   // two tiles that could become a chow
-  meldTile:  2,   // each tile of an exposed meld in the suit (3 tiles = +6)
-  unpopular: 2,   // a suit no opponent appears to be collecting
-} as const;
+// Defaults live in tuning.ts (suitWeights): tile 1, pair 2, triplet 4,
+// adjacency 1, meldTile 2, unpopular 2.
 
 interface SuitStats {
   count:     number;  // concealed suited tiles in this suit
@@ -217,6 +213,7 @@ function suitStatsFor(state: GameState, seat: SeatIndex): Record<Suit, SuitStats
 }
 
 function scoreSuit(s: SuitStats): number {
+  const W = activeTuning().suitWeights;
   return (
     s.count     * W.tile +
     s.pairs     * W.pair +
@@ -224,6 +221,19 @@ function scoreSuit(s: SuitStats): number {
     s.adjacency * W.adjacency +
     s.meldTiles * W.meldTile
   );
+}
+
+/** How many opponents' top guesses include each suit. */
+function suitCrowding(inference: TableInference | undefined, seat: SeatIndex): Record<Suit, number> {
+  const n: Record<Suit, number> = { bamboo: 0, characters: 0, circles: 0 };
+  if (!inference) return n;
+  for (const p of inference.players) {
+    if (p.seat === seat) continue;
+    for (const g of p.topGuesses) {
+      if (g.kind === 'bamboo' || g.kind === 'characters' || g.kind === 'circles') n[g.kind] += 1;
+    }
+  }
+  return n;
 }
 
 /** Suits that at least one opponent appears to be collecting (clean suited target). */
@@ -258,8 +268,11 @@ export function assessHand(
 ): HandPlan {
   const player = state.players[seat]!;
   const stats  = suitStatsFor(state, seat);
+  const tuning  = activeTuning();
+  const popular = popularSuits(inference, seat);
+  const crowd   = suitCrowding(inference, seat);
   const unpopularBonus = (suit: Suit) =>
-    popularSuits(inference, seat).has(suit) ? 0 : W.unpopular;
+    (popular.has(suit) ? 0 : tuning.suitWeights.unpopular) - tuning.crowdPenalty * crowd[suit];
 
   const suitScores: Record<Suit, number> = {
     bamboo:     scoreSuit(stats.bamboo)     + (stats.bamboo.count     > 0 ? unpopularBonus('bamboo')     : 0),
@@ -282,7 +295,10 @@ export function assessHand(
   let mode: AiMode = 'clean';
   if (prevMode === 'dirty') {
     mode = 'dirty';
-  } else if (turnsTaken >= DIRTY_SWITCH_TURN && targetSuit !== null) {
+  } else if (turnsTaken === 0 && tuning.cleanMinSuitTiles > 0 && targetSuit !== null
+             && stats[targetSuit].count < tuning.cleanMinSuitTiles) {
+    mode = 'dirty';   // weak deal for any one suit: do not try to go clean
+  } else if (turnsTaken >= tuning.dirtySwitchTurn && targetSuit !== null) {
     const onTarget  = stats[targetSuit].count;
     const offTarget = SUITS.reduce((sum, s) => sum + (s === targetSuit ? 0 : stats[s].count), 0);
     if (offTarget > onTarget) mode = 'dirty';  // still more off-suit than target -> hard to clean

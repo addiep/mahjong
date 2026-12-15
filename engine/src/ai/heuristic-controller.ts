@@ -39,6 +39,7 @@ import { isWinningHand } from '../hand-evaluator.js';
 import { assessHand, nudgeSpecialTarget, HandPlan, SpecialPlan, AiMode } from './assessment.js';
 import { chooseDiscardTile } from './discard.js';
 import { chooseClaimDecision, chooseRobDecision } from './claims.js';
+import { AiTuning, DEFAULT_TUNING, withTuning } from './tuning.js';
 
 /**
  * Returns the TileId of one of four matching concealed tiles that can form a
@@ -119,7 +120,7 @@ export class HeuristicController implements PlayerController {
   /** Discard-history length last seen; a drop signals a fresh hand. */
   private lastMoves:  number = 0;
 
-  constructor(private readonly seat: SeatIndex) {}
+  constructor(private readonly seat: SeatIndex, private readonly tuning: AiTuning = DEFAULT_TUNING as AiTuning) {}
 
   /** Forget all per-hand strategy state (called automatically on a new hand). */
   reset(): void {
@@ -144,6 +145,14 @@ export class HeuristicController implements PlayerController {
   }
 
   async getDiscardAction(state: GameState, seat: SeatIndex): Promise<DiscardAction> {
+    return withTuning(this.tuning, () => this.discardAction(state, seat));
+  }
+
+  async getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision> {
+    return withTuning(this.tuning, () => this.claimDecision(state, seat));
+  }
+
+  private discardAction(state: GameState, seat: SeatIndex): DiscardAction {
     this.syncHand(state);
     const player = state.players[seat]!;
 
@@ -176,7 +185,7 @@ export class HeuristicController implements PlayerController {
     return { type: 'DISCARD', tileId };
   }
 
-  async getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision> {
+  private claimDecision(state: GameState, seat: SeatIndex): ClaimDecision {
     this.syncHand(state);
 
     // Robbing the Kong: only a winning rob or a pass is legal.

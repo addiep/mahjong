@@ -33,6 +33,7 @@ import {
 } from '../tiles.js';
 import { GameState, SeatIndex } from '../game-state.js';
 import { HandPlan } from './assessment.js';
+import { activeTuning, activeKeep } from './tuning.js';
 import { inferTable, Confidence, Closeness, TableInference } from '../inference.js';
 
 // --- Keep-values (higher = more useful = keep; lowest is discarded) -----
@@ -47,27 +48,7 @@ import { inferTable, Confidence, Closeness, TableInference } from '../inference.
 //
 // Guest winds come after ALL off-suit suited tiles in clean mode.
 // In-plan tiles come last (highest keep values).
-const KEEP = {
-  offSuitLone:        1,
-  offSuitWeak:        2,
-  offSuitStrong:      3,
-  offSuitRun:         4,   // off-suit tile with a genuine run partner
-  offSuitPair:        5,   // off-suit tile forming a pair or better
-  guestWindClean:     6,   // non-seat wind, clean mode -- shed after all off-suit junk
-  guestWindCleanPair: 7,
-  guestWindDirty:     1,   // dirty mode -- no suit to clean; winds go first
-  guestWindDirtyPair: 4,
-  inTerminal:         8,   // isolated in-plan terminal (1 or 9: fewer chow options)
-  inIsolated:         9,   // isolated in-plan simple tile
-  inRun:             10,   // part of a genuine chow shape
-  dragon:            11,   // lone dragon: worth holding for a pair/pung
-  ownWind:           11,   // lone own seat wind: its pung doubles
-  inPair:            12,
-  dragonPair:        14,
-  ownWindPair:       14,
-  honourTriplet:     15,
-  inTriplet:         15,
-} as const;
+// Default keep-values live in tuning.ts (DEFAULT_KEEP); tunable per controller.
 
 // --- Special-hand keep-value override (Module 4.6) -----
 //
@@ -112,6 +93,7 @@ function runValueSet(
 
 /** How useful is this tile to the plan? Higher = keep. */
 export function keepValue(tile: Tile, plan: HandPlan, concealed: readonly Tile[]): number {
+  const K = activeKeep();
   const counts = countByKey(concealed);
   const c = counts.get(tileKey(tile) as string) ?? 0;
 
@@ -123,14 +105,14 @@ export function keepValue(tile: Tile, plan: HandPlan, concealed: readonly Tile[]
     // Not part of the target: fall through to the normal ordering (junk first).
   }
 
-  if (isDragon(tile)) return c >= 3 ? KEEP.honourTriplet : c >= 2 ? KEEP.dragonPair : KEEP.dragon;
+  if (isDragon(tile)) return c >= 3 ? K.honourTriplet : c >= 2 ? K.dragonPair : K.dragon;
 
   if (isWind(tile)) {
-    if (c >= 3) return KEEP.honourTriplet;
-    if (tile.wind === plan.seatWind) return c >= 2 ? KEEP.ownWindPair : KEEP.ownWind;
+    if (c >= 3) return K.honourTriplet;
+    if (tile.wind === plan.seatWind) return c >= 2 ? K.ownWindPair : K.ownWind;
     // Guest (non-seat) wind: ordering depends on whether we are cleaning a suit.
-    if (plan.mode === 'dirty') return c >= 2 ? KEEP.guestWindDirtyPair : KEEP.guestWindDirty;
-    return c >= 2 ? KEEP.guestWindCleanPair : KEEP.guestWindClean;
+    if (plan.mode === 'dirty') return c >= 2 ? K.guestWindDirtyPair : K.guestWindDirty;
+    return c >= 2 ? K.guestWindCleanPair : K.guestWindClean;
   }
 
   if (isSuited(tile)) {
@@ -140,36 +122,36 @@ export function keepValue(tile: Tile, plan: HandPlan, concealed: readonly Tile[]
     if (!inPlan) {
       // Off-suit in clean mode.
       // 1. A pair (or better) is worth holding -- it can become a declared pung.
-      if (c >= 2) return KEEP.offSuitPair;
+      if (c >= 2) return K.offSuitPair;
       // 2. A genuine run shape is worth holding -- exclude triplet values so a
       //    tile adjacent only to a committed pung is not falsely counted.
       const vs = runValueSet(concealed, st.suit, counts);
       const hasOffRun =
         vs.has(st.value - 1) || vs.has(st.value + 1) ||
         vs.has(st.value - 2) || vs.has(st.value + 2);
-      if (hasOffRun) return KEEP.offSuitRun;
+      if (hasOffRun) return K.offSuitRun;
       // 3. Fallback: rank by how many tiles of this suit we hold.
       //    Shed the weakest (fewest tiles) suit first.
       const suitCount = concealed.filter(
         t => isSuited(t) && (t as SuitedTile).suit === st.suit,
       ).length;
-      if (suitCount <= 1) return KEEP.offSuitLone;
-      if (suitCount === 2) return KEEP.offSuitWeak;
-      return KEEP.offSuitStrong;
+      if (suitCount <= 1) return K.offSuitLone;
+      if (suitCount === 2) return K.offSuitWeak;
+      return K.offSuitStrong;
     }
 
-    if (c >= 3) return KEEP.inTriplet;
-    if (c === 2) return KEEP.inPair;
+    if (c >= 3) return K.inTriplet;
+    if (c === 2) return K.inPair;
     // Exclude committed triplets from run detection (bug 3 fix).
     const vs = runValueSet(concealed, st.suit, counts);
     const hasRun =
       vs.has(st.value - 1) || vs.has(st.value + 1) ||
       vs.has(st.value - 2) || vs.has(st.value + 2);
-    if (hasRun) return KEEP.inRun;
-    return isTerminal(tile) ? KEEP.inTerminal : KEEP.inIsolated;
+    if (hasRun) return K.inRun;
+    return isTerminal(tile) ? K.inTerminal : K.inIsolated;
   }
 
-  return KEEP.inIsolated; // bonus tiles never sit in `concealed`; defensive default
+  return K.inIsolated; // bonus tiles never sit in `concealed`; defensive default
 }
 
 // --- Defensive overlay (Todo D) -----
@@ -221,24 +203,23 @@ const CONFIDENCE_WEIGHT: Record<Confidence, number> = { low: 0.3, medium: 0.6, h
 const CLOSENESS_WEIGHT: Record<Closeness['level'], number> = {
   none: 0, building: 0.15, near: 0.6, ready: 1,
 };
-const FISHING_BONUS = 0.25;
 
 /** Baseline risk for a live, unmatched honour: anyone could be sitting on a pair. */
-const BASE_HONOUR_RISK = 0.4;
+
 /** A non-chow-eligible seat can still pung/kong; that is a fraction of full suit risk. */
-const PUNG_ONLY_SHARE = 0.5;
+
 
 /**
  * Turns-left figure below which the hand counts as "late" (mirrors Module 4.6's
  * EV gate). Exported: claims.ts (Todo I) reuses the same figure for its
  * kong-vs-pung-and-hold-back lateness split, rather than inventing a new one.
  */
-export const EARLY_GAME_TURNS = 12;
+export const EARLY_GAME_TURNS = 12; // default; the live value is activeTuning().earlyGameTurns
 /** Global scale never drops all the way to zero -- a fishing opponent is never fully ignored. */
-const MIN_GLOBAL_SCALE = 0.2;
+
 
 /** Comparable to one KEEP tier -- enough to reorder junk, not override real hand value. */
-const DANGER_SCALE = 4;
+
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -262,6 +243,7 @@ export function defensivePenalty(
   if (!isSuited(tile) && !isHonour(tile)) return 0; // bonus tiles: never a claim risk
 
   const inferred = table ?? inferTable(state);
+  const T = activeTuning();
   const key      = tileKey(tile);
   if (inferred.safeToDiscard.some(s => s.key === key && s.certainty === 'safe')) return 0;
   if (inferred.outOfPlay.some(o => o.key === key)) return 0;
@@ -270,7 +252,7 @@ export function defensivePenalty(
   const { playerCount } = state.config;
   const nextSeat = ((seat + 1) % playerCount) as SeatIndex;
   const turnsLeft = Math.floor(state.wall.live.length / playerCount);
-  const globalScale = clamp(1 - turnsLeft / EARLY_GAME_TURNS, MIN_GLOBAL_SCALE, 1);
+  const globalScale = clamp(1 - turnsLeft / T.earlyGameTurns, T.minGlobalScale, 1);
 
   let worst = 0;
   for (const opp of inferred.players) {
@@ -284,24 +266,24 @@ export function defensivePenalty(
     if (isHonour(tile)) {
       const honourGuess = opp.topGuesses.find(g => g.kind === 'honours');
       riskWeight = honourGuess
-        ? Math.max(BASE_HONOUR_RISK, CONFIDENCE_WEIGHT[honourGuess.confidence])
-        : BASE_HONOUR_RISK;
+        ? Math.max(T.baseHonourRisk, CONFIDENCE_WEIGHT[honourGuess.confidence])
+        : T.baseHonourRisk;
     } else {
       const suit = (tile as SuitedTile).suit;
       const guess = opp.topGuesses.find(g => g.kind === suit);
       const suitRisk = guess ? CONFIDENCE_WEIGHT[guess.confidence] : 0;
       const isNextSeat = opp.seat === nextSeat;
-      riskWeight = isNextSeat ? suitRisk : suitRisk * PUNG_ONLY_SHARE;
+      riskWeight = isNextSeat ? suitRisk : suitRisk * T.pungOnlyShare;
     }
     if (riskWeight <= 0) continue;
 
     const closenessWeight =
-      CLOSENESS_WEIGHT[opp.closeness.level] + (opp.closeness.fishing ? FISHING_BONUS : 0);
+      CLOSENESS_WEIGHT[opp.closeness.level] + (opp.closeness.fishing ? T.fishingBonus : 0);
     const danger = riskWeight * closenessWeight;
     if (danger > worst) worst = danger;
   }
 
-  return worst * globalScale * DANGER_SCALE;
+  return worst * globalScale * T.dangerScale;
 }
 
 /**

@@ -39,7 +39,7 @@ import { GameState, SeatIndex, ClaimDecision } from '../game-state.js';
 import { canPung, canKong, canChow } from '../claim-window.js';
 import { isWinningHand } from '../hand-evaluator.js';
 import { HandPlan } from './assessment.js';
-import { EARLY_GAME_TURNS } from './discard.js';
+import { activeTuning } from './tuning.js';
 
 /** Green tiles for Imperial Jade: bamboo 2,3,4,6,8 and the Green Dragon. */
 function isGreen(t: Tile): boolean {
@@ -85,7 +85,7 @@ function fitsForMeld(tile: Tile, plan: HandPlan): boolean {
 function preferKong(state: GameState, discard: Tile): boolean {
   if (!isSuited(discard)) return true;
   const turnsLeft = Math.floor(state.wall.live.length / state.config.playerCount);
-  return turnsLeft >= EARLY_GAME_TURNS;
+  return turnsLeft >= activeTuning().earlyGameTurns;
 }
 
 /** Copies of a tile's kind already visible to everyone (discards + all exposed melds). */
@@ -132,6 +132,9 @@ export function chowOptions(concealed: readonly Tile[], discard: Tile): Array<[T
 function pickChow(state: GameState, concealed: readonly Tile[], discard: Tile): [TileId, TileId] | null {
   const options = chowOptions(concealed, discard);
   if (options.length === 0) return null;
+  const mode = activeTuning().chowMode;
+  if (mode === 'never') return null;
+  if (mode === 'always') return options[0]!;
 
   const counts = new Map<string, number>();
   for (const t of concealed) {

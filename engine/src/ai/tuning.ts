@@ -1,0 +1,151 @@
+/**
+ * Module 4.8 -- AI tuning parameters.
+ *
+ * Every tunable constant of the heuristic AI lives here, with today's value as
+ * the default. A `HeuristicController` built without a tuning behaves exactly
+ * as before. The tournament harness (`simulate.ts`) builds controllers with
+ * different tunings and measures which wins more.
+ *
+ * The AI layers read the *active* tuning via `activeTuning()`. Each controller
+ * entry point wraps its (synchronous) work in `withTuning(...)`, so two
+ * controllers with different tunings can sit at the same table without any
+ * parameter being threaded through every function.
+ */
+
+/** Keep-values for discards: higher = held longer. Tiers are compared, so only the order matters. */
+export interface KeepTable {
+  offSuitLone: number;
+  offSuitWeak: number;
+  offSuitStrong: number;
+  offSuitRun: number;
+  offSuitPair: number;
+  guestWindClean: number;
+  guestWindCleanPair: number;
+  guestWindDirty: number;
+  guestWindDirtyPair: number;
+  inTerminal: number;
+  inIsolated: number;
+  inRun: number;
+  dragon: number;
+  ownWind: number;
+  inPair: number;
+  dragonPair: number;
+  ownWindPair: number;
+  honourTriplet: number;
+  inTriplet: number;
+}
+
+export const DEFAULT_KEEP: Readonly<KeepTable> = {
+  offSuitLone:        1,
+  offSuitWeak:        2,
+  offSuitStrong:      3,
+  offSuitRun:         4,
+  offSuitPair:        5,
+  guestWindClean:     6,
+  guestWindCleanPair: 7,
+  guestWindDirty:     1,
+  guestWindDirtyPair: 4,
+  inTerminal:         8,
+  inIsolated:         9,
+  inRun:             10,
+  dragon:            11,
+  ownWind:           11,
+  inPair:            12,
+  dragonPair:        14,
+  ownWindPair:       14,
+  honourTriplet:     15,
+  inTriplet:         15,
+};
+
+/** How the AI treats chow claims. */
+export type ChowMode =
+  | 'standard'  // current rule: chow if it fits the plan, without breaking a live pair
+  | 'never'     // never claim a chow (keep the hand concealed and pung-friendly)
+  | 'always';   // chow whenever legal and it fits the plan, ignoring the pair/redundancy guards
+
+export interface AiTuning {
+  // --- Suit choice and clean/dirty (assessment.ts) ---
+  /** After this many own discard turns, a still-messy hand goes dirty. */
+  dirtySwitchTurn: number;
+  /**
+   * Deal-time suit commitment: if, at the AI's first turn, its best suit holds
+   * fewer than this many concealed tiles, go dirty at once instead of
+   * collecting a suit. 0 = never (the current behaviour).
+   */
+  cleanMinSuitTiles: number;
+  /** Weights for scoring how promising a suit is. */
+  suitWeights: { tile: number; pair: number; triplet: number; adjacency: number; meldTile: number; unpopular: number };
+  /**
+   * Subtracted from a suit's score for each opponent whose top guesses include
+   * it. Lets the AI drift away from a suit others are collecting. 0 = off.
+   */
+  crowdPenalty: number;
+
+  // --- Special hands (assessment.ts) ---
+  /** Chance of completing a special target `away` swaps from done (index 0-4). */
+  pComplete: number[];
+  normalPlanEv: number;
+  /** A special must beat the normal plan by this multiple. Infinity disables specials. */
+  commitMargin: number;
+
+  // --- Discarding (discard.ts) ---
+  keep: Partial<KeepTable>;
+  /** Overall weight of the defensive overlay (0 = ignore opponents' threats). */
+  dangerScale: number;
+  baseHonourRisk: number;
+  pungOnlyShare: number;
+  fishingBonus: number;
+  /** Turns-left figure below which the hand counts as "late". */
+  earlyGameTurns: number;
+  minGlobalScale: number;
+
+  // --- Claims (claims.ts) ---
+  chowMode: ChowMode;
+}
+
+export const DEFAULT_TUNING: Readonly<AiTuning> = {
+  dirtySwitchTurn:   5,
+  cleanMinSuitTiles: 0,
+  suitWeights: { tile: 1, pair: 2, triplet: 4, adjacency: 1, meldTile: 2, unpopular: 2 },
+  crowdPenalty:      0,
+  pComplete:         [1, 0.45, 0.2, 0.08, 0.03],
+  normalPlanEv:      40,
+  commitMargin:      2,
+  keep:              {},
+  dangerScale:       4,
+  baseHonourRisk:    0.4,
+  pungOnlyShare:     0.5,
+  fishingBonus:      0.25,
+  earlyGameTurns:    12,
+  minGlobalScale:    0.2,
+  chowMode:          'standard',
+};
+
+/** Build a tuning from partial overrides on top of the defaults. */
+export function makeTuning(overrides: Partial<AiTuning> = {}): AiTuning {
+  return {
+    ...DEFAULT_TUNING,
+    ...overrides,
+    suitWeights: { ...DEFAULT_TUNING.suitWeights, ...(overrides.suitWeights ?? {}) },
+    pComplete:   [...(overrides.pComplete ?? DEFAULT_TUNING.pComplete)],
+    keep:        { ...(overrides.keep ?? {}) },
+  };
+}
+
+let current: AiTuning = DEFAULT_TUNING as AiTuning;
+
+/** The tuning in force for the call currently executing. */
+export function activeTuning(): AiTuning { return current; }
+
+/** The keep table with the active tuning's overrides applied. */
+export function activeKeep(): KeepTable {
+  const k = current.keep;
+  return Object.keys(k).length === 0 ? (DEFAULT_KEEP as KeepTable) : { ...DEFAULT_KEEP, ...k };
+}
+
+/** Run `fn` (synchronously) with `tuning` active, restoring the previous one after. */
+export function withTuning<T>(tuning: AiTuning, fn: () => T): T {
+  const prev = current;
+  current = tuning;
+  try { return fn(); } finally { current = prev; }
+}
