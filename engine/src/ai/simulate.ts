@@ -197,7 +197,9 @@ export async function playHand(
 /**
  * Plays `opts.hands` hands. In hand k, seat s is played by
  * `variants[(s + k) % variants.length]`, so every variant visits every seat.
- * With 2 variants this gives ABAB / BABA alternation; with 4, a full rotation.
+ * With 2 variants hands 2j and 2j+1 are the SAME deal with the variants swapped
+ * between seats (duplicate format, as in bridge): most of the luck of the deal
+ * cancels, so far fewer hands are needed to see a real difference.
  */
 export async function simulate(variants: readonly Variant[], opts: SimOptions): Promise<SimResult> {
   const n = variants.length;
@@ -217,7 +219,7 @@ export async function simulate(variants: readonly Variant[], opts: SimOptions): 
 
   for (let k = 0; k < opts.hands; k++) {
     const assignment = [0, 1, 2, 3].map(s => (s + k) % n);
-    const r = await playHand(assignment.map(a => variants[a]!.tuning), config, seed0 + k, config.payingSystem);
+    const r = await playHand(assignment.map(a => variants[a]!.tuning), config, seed0 + (n === 2 ? k >> 1 : k), config.payingSystem);
     if (r.draw) draws += 1;
     turnSum += r.turns;
 
@@ -241,46 +243,69 @@ export async function simulate(variants: readonly Variant[], opts: SimOptions): 
 
 // ─── Paired comparison ─────────────────────────────────────────
 
+export interface MetricDiff {
+  /** Mean of (A - B) per seat per hand, paired by deal. */
+  readonly diff: number;
+  /** Half-width of the 95% confidence interval. */
+  readonly ci:   number;
+  /** True when the interval excludes zero. */
+  readonly significant: boolean;
+  readonly meanA: number;
+  readonly meanB: number;
+}
+
 export interface Comparison {
-  readonly a:            string;
-  readonly b:            string;
-  readonly hands:        number;
-  readonly winRateA:     number;
-  readonly winRateB:     number;
-  /** Mean (A - B) of per-seat net points per hand, with a 95% confidence half-width. */
-  readonly netDiff:      number;
-  readonly netDiffCI:    number;
-  /** True when the 95% interval excludes zero: the difference is unlikely to be noise. */
-  readonly significant:  boolean;
-  readonly winRateDiff:  number;
+  readonly a:        string;
+  readonly b:        string;
+  readonly hands:    number;
+  /** Own hand score per seat-hand (the pool paying system). */
+  readonly pool:     MetricDiff;
+  /** Settled points per seat-hand (traditional paying system, zero-sum). */
+  readonly trad:     MetricDiff;
+  /** Secondary: how often each variant wins. */
+  readonly winRateA: number;
+  readonly winRateB: number;
+  readonly winRateDiff:   number;
   readonly winRateDiffCI: number;
 }
 
-/** Paired A-vs-B comparison from a two-variant `simulate` result. */
+function meanCI(xs: number[]): [number, number] {
+  const m = xs.reduce((t, x) => t + x, 0) / Math.max(1, xs.length);
+  const v = xs.reduce((t, x) => t + (x - m) ** 2, 0) / Math.max(1, xs.length - 1);
+  return [m, 1.96 * Math.sqrt(v / Math.max(1, xs.length))];
+}
+
+/**
+ * Paired A-vs-B comparison from a two-variant `simulate` result. Hands are
+ * grouped by deal (2j, 2j+1 are the same deal with the variants swapped), so
+ * each sample is one deal's total for A minus B.
+ */
 export function compare(result: SimResult, aIndex = 0, bIndex = 1): Comparison {
-  const nets: number[] = [];
-  const wins: number[] = [];
-  for (const o of result.outcomes) {
-    const mean = (v: number, f: (s: SeatHand) => number): number => {
-      const xs = o.seats.filter(s => s.variant === v);
-      return xs.reduce((t, s) => t + f(s), 0) / Math.max(1, xs.length);
-    };
-    nets.push(mean(aIndex, s => s.net) - mean(bIndex, s => s.net));
-    wins.push(mean(aIndex, s => (s.won ? 1 : 0)) - mean(bIndex, s => (s.won ? 1 : 0)));
-  }
-  const ms = (xs: number[]): [number, number] => {
-    const m = xs.reduce((t, x) => t + x, 0) / Math.max(1, xs.length);
-    const v = xs.reduce((t, x) => t + (x - m) ** 2, 0) / Math.max(1, xs.length - 1);
-    return [m, 1.96 * Math.sqrt(v / Math.max(1, xs.length))];
+  const per = (o: HandOutcome, v: number, f: (s: SeatHand) => number): number => {
+    const xs = o.seats.filter(s => s.variant === v);
+    return xs.reduce((t, s) => t + f(s), 0) / Math.max(1, xs.length);
   };
-  const [netDiff, netDiffCI] = ms(nets);
-  const [winRateDiff, winRateDiffCI] = ms(wins);
-  const va = result.variants[aIndex]!, vb = result.variants[bIndex]!;
+  const series = (f: (s: SeatHand) => number): { d: number[]; a: number[]; b: number[] } => {
+    const d: number[] = [], a: number[] = [], b: number[] = [];
+    for (let j = 0; j + 1 < result.outcomes.length; j += 2) {
+      const o1 = result.outcomes[j]!, o2 = result.outcomes[j + 1]!;
+      const av = per(o1, aIndex, f) + per(o2, aIndex, f);
+      const bv = per(o1, bIndex, f) + per(o2, bIndex, f);
+      a.push(av / 2); b.push(bv / 2); d.push((av - bv) / 2);
+    }
+    return { d, a, b };
+  };
+  const md = (f: (s: SeatHand) => number): MetricDiff => {
+    const { d, a, b } = series(f);
+    const [diff, ci] = meanCI(d);
+    return { diff, ci, significant: Math.abs(diff) > ci, meanA: meanCI(a)[0], meanB: meanCI(b)[0] };
+  };
+  const win = series(s => (s.won ? 1 : 0));
+  const [wd, wci] = meanCI(win.d);
   return {
-    a: va.label, b: vb.label, hands: result.hands,
-    winRateA: va.wins / Math.max(1, va.seatHands),
-    winRateB: vb.wins / Math.max(1, vb.seatHands),
-    netDiff, netDiffCI, significant: Math.abs(netDiff) > netDiffCI,
-    winRateDiff, winRateDiffCI,
+    a: result.variants[aIndex]!.label, b: result.variants[bIndex]!.label, hands: result.hands,
+    pool: md(s => s.handScore), trad: md(s => s.net),
+    winRateA: meanCI(win.a)[0], winRateB: meanCI(win.b)[0],
+    winRateDiff: wd, winRateDiffCI: wci,
   };
 }

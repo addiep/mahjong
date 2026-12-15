@@ -17,7 +17,7 @@ const base: Variant = { label: 'current', tuning: makeTuning() };
 const v = (label: string, o: Partial<AiTuning>): Variant => ({ label, tuning: makeTuning(o) });
 
 /** Each experiment is a question; each challenger is played against the current AI. */
-const EXPERIMENTS: Record<string, { question: string; challengers: Variant[] }> = {
+export const EXPERIMENTS: Record<string, { question: string; challengers: Variant[] }> = {
   'deal-suit': {
     question: 'Q1. How many tiles of one suit in the deal justify going for a clean hand? (otherwise go dirty at once)',
     challengers: [4, 5, 6, 7, 8].map(n => v(`clean only if >=${n} in suit`, { cleanMinSuitTiles: n })),
@@ -82,35 +82,36 @@ async function runBaseline(hands: number, knit: boolean): Promise<void> {
   }
 }
 
-async function runExperiment(name: string, hands: number, knit: boolean): Promise<void> {
+async function runExperiment(name: string, hands: number, knit: boolean, only?: string): Promise<void> {
   const ex = EXPERIMENTS[name];
   if (!ex) { console.log(`Unknown experiment "${name}". Try: ${Object.keys(EXPERIMENTS).join(', ')}`); return; }
-  console.log(`${ex.question}\n${hands} paired hands per challenger${knit ? ', knitting & crocheting on' : ''}.\n`);
-  console.log(`${pad('challenger', 36)} ${pad('win% (chall v current)', 24)} ${pad('win diff (95% CI)', 20)} ${pad('net/hand diff (95% CI)', 24)} verdict`);
+  const hands2 = hands - (hands % 2);
+  console.log(`${ex.question}\n${hands2} hands (${hands2 / 2} deals, each played twice with seats swapped) per challenger${knit ? ', knitting & crocheting on' : ''}.`);
+  console.log('Score = points per seat per hand. "pool" = your own hand score; "traditional" = settled points (East doubles).\n');
+  console.log(`${pad('challenger', 36)} ${pad('pool score  chall v current', 28)} ${pad('pool diff (95% CI)', 20)} ${pad('traditional diff (95% CI)', 26)} verdict`);
+  const sign = (x: number, d = 1): string => (x >= 0 ? '+' : '') + x.toFixed(d);
   for (const ch of ex.challengers) {
-    const r = await simulate([ch, base], { hands, knittingEnabled: knit });
+    if (only && !ch.label === only) continue;
+    const r = await simulate([ch, base], { hands: hands2, knittingEnabled: knit });
     const c = compare(r, 0, 1);
-    const wd = c.winRateDiff * 100, wci = c.winRateDiffCI * 100;
-    const winSig = Math.abs(wd) > wci;
-    const verdict =
-      (winSig ? (wd > 0 ? 'wins MORE' : 'wins LESS') : 'wins same') + ', ' +
-      (c.significant ? (c.netDiff > 0 ? 'scores MORE' : 'scores LESS') : 'score unclear');
+    const verdict = c.pool.significant ? (c.pool.diff > 0 ? 'BETTER' : 'WORSE') : 'unclear';
     console.log(
-      `${pad(ch.label, 36)} ${pad(pct(c.winRateA) + ' v ' + pct(c.winRateB), 24)} ` +
-      `${pad((wd >= 0 ? '+' : '') + wd.toFixed(1) + ' ± ' + wci.toFixed(1) + ' pts', 20)} ` +
-      `${pad((c.netDiff >= 0 ? '+' : '') + c.netDiff.toFixed(0) + ' ± ' + c.netDiffCI.toFixed(0), 24)} ${verdict}`,
+      `${pad(ch.label, 36)} ${pad(c.pool.meanA.toFixed(1) + ' v ' + c.pool.meanB.toFixed(1), 28)} ` +
+      `${pad(sign(c.pool.diff) + ' ± ' + c.pool.ci.toFixed(1), 20)} ` +
+      `${pad(sign(c.trad.diff) + ' ± ' + c.trad.ci.toFixed(1), 26)} ${verdict}` +
+      `   (win ${pct(c.winRateA)} v ${pct(c.winRateB)})`,
     );
   }
 }
 
 async function main(): Promise<void> {
-  const [cmd, a, b] = process.argv.slice(2).filter(x => x !== '--knit');
+  const [cmd, a, b] = process.argv.slice(2).filter(x => x !== '--knit' && !x.startsWith('--only='));
   const knit = process.argv.includes('--knit');
   if (cmd === 'baseline') return runBaseline(Number(a ?? 2000), knit);
-  if (cmd === 'run') return runExperiment(a ?? '', Number(b ?? 2000), knit);
+  if (cmd === 'run') return runExperiment(a ?? '', Number(b ?? 2000), knit, process.argv.find(x => x.startsWith('--only='))?.slice(7));
   console.log('Experiments:');
   for (const [k, e] of Object.entries(EXPERIMENTS)) console.log(`  ${pad(k, 14)} ${e.question}`);
   console.log('\nUsage: sim-cli.ts baseline [hands] | run <experiment> [hands] [--knit]');
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+if (process.argv[1]?.endsWith('sim-cli.ts')) main().catch(err => { console.error(err); process.exit(1); });
