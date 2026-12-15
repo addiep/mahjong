@@ -91,7 +91,7 @@ async function runExperiment(name: string, hands: number, knit: boolean, only?: 
   console.log(`${pad('challenger', 36)} ${pad('pool score  chall v current', 28)} ${pad('pool diff (95% CI)', 20)} ${pad('traditional diff (95% CI)', 26)} verdict`);
   const sign = (x: number, d = 1): string => (x >= 0 ? '+' : '') + x.toFixed(d);
   for (const ch of ex.challengers) {
-    if (only && !ch.label === only) continue;
+    if (only && ch.label !== only) continue;
     const r = await simulate([ch, base], { hands: hands2, knittingEnabled: knit });
     const c = compare(r, 0, 1);
     const verdict = c.pool.significant ? (c.pool.diff > 0 ? 'BETTER' : 'WORSE') : 'unclear';
