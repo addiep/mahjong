@@ -86,14 +86,19 @@ async function runExperiment(name: string, hands: number, knit: boolean): Promis
   const ex = EXPERIMENTS[name];
   if (!ex) { console.log(`Unknown experiment "${name}". Try: ${Object.keys(EXPERIMENTS).join(', ')}`); return; }
   console.log(`${ex.question}\n${hands} paired hands per challenger${knit ? ', knitting & crocheting on' : ''}.\n`);
-  console.log(`${pad('challenger', 38)} ${pad('win%', 14)} ${pad('net/hand vs current (95% CI)', 32)} verdict`);
+  console.log(`${pad('challenger', 36)} ${pad('win% (chall v current)', 24)} ${pad('win diff (95% CI)', 20)} ${pad('net/hand diff (95% CI)', 24)} verdict`);
   for (const ch of ex.challengers) {
     const r = await simulate([ch, base], { hands, knittingEnabled: knit });
     const c = compare(r, 0, 1);
-    const verdict = !c.significant ? 'no clear difference' : c.netDiff > 0 ? 'BETTER' : 'WORSE';
+    const wd = c.winRateDiff * 100, wci = c.winRateDiffCI * 100;
+    const winSig = Math.abs(wd) > wci;
+    const verdict =
+      (winSig ? (wd > 0 ? 'wins MORE' : 'wins LESS') : 'wins same') + ', ' +
+      (c.significant ? (c.netDiff > 0 ? 'scores MORE' : 'scores LESS') : 'score unclear');
     console.log(
-      `${pad(ch.label, 38)} ${pad(pct(c.winRateA) + ' v ' + pct(c.winRateB), 14)} ` +
-      `${pad((c.netDiff >= 0 ? '+' : '') + c.netDiff.toFixed(2) + ' ± ' + c.netDiffCI.toFixed(2), 32)} ${verdict}`,
+      `${pad(ch.label, 36)} ${pad(pct(c.winRateA) + ' v ' + pct(c.winRateB), 24)} ` +
+      `${pad((wd >= 0 ? '+' : '') + wd.toFixed(1) + ' ± ' + wci.toFixed(1) + ' pts', 20)} ` +
+      `${pad((c.netDiff >= 0 ? '+' : '') + c.netDiff.toFixed(0) + ' ± ' + c.netDiffCI.toFixed(0), 24)} ${verdict}`,
     );
   }
 }
