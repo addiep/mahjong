@@ -102,16 +102,19 @@ function playerVoice(text: string): { voice: SpeechSynthesisVoice | undefined; p
 }
 
 /**
- * What to say aloud for an event line. Discards are by far the most frequent,
- * so only the tile is spoken ('AI4 discarded the 4 of characters' becomes
- * '4 characters'). The written log keeps the full line, and every other event
- * is spoken as written.
+ * What to say aloud for an event line. Discards and claims are by far the most
+ * frequent, so they are cut to the essentials: 'AI 4 discarded the 4 of
+ * characters' becomes '4 characters', and 'AI 4 punged the 7 of bamboo'
+ * becomes 'pung'. The player's voice says who it was. The written log keeps
+ * the full line, and every other event is spoken as written.
  */
 export function spokenText(text: string): string {
   const discard = /^.+ discarded the (.+)$/.exec(text);
   if (discard) return discard[1]!.replace(' of ', ' ');
-  // Voices read 'punged' with a soft g (as in 'lunged'); respell it.
-  return text.replace(/\bpunged\b/g, 'pungd');
+  const claim = /^.+ (pung|kong|chow)ed the .+$/.exec(text);
+  if (claim) return claim[1]!;
+  if (/^.+ added a kong of .+$/.test(text)) return 'kong';
+  return text;
 }
 
 export function speak(text: string): void {
