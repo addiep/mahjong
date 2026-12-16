@@ -19,6 +19,7 @@ import { GameRunner } from '../game-runner.js';
 import { assessHand, HandPlan } from '../ai/assessment.js';
 import { keepValue, chooseDiscardTile, defensivePenalty } from '../ai/discard.js';
 import { chooseClaimDecision } from '../ai/claims.js';
+import { makeTuning, withTuning } from '../ai/tuning.js';
 import { HeuristicController } from '../ai/heuristic-controller.js';
 
 // --- fixtures -----
@@ -238,26 +239,38 @@ describe('chooseClaimDecision', () => {
     expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pung');
   });
 
-  it('only the seat right of the discarder may chow', () => {
+  it('passes chows by default', () => {
     const concealed = [bam(3), bam(5), chr(1)];
-    const right = claimState(concealed, bam(4), 1, 0);
-    expect(chooseClaimDecision(right, 1, cleanPlan('bamboo')).type).toBe('chow');
-    const notRight = claimState(concealed, bam(4), 2, 0);
-    expect(chooseClaimDecision(notRight, 2, cleanPlan('bamboo')).type).toBe('pass');
-  });
-
-  it('does not break a good pair for a chow while the pung is realistic', () => {
-    // holds b3,b3 (a pair) and b5; discard b4. The only chow uses a b3 -> breaks the pair.
-    const concealed = [bam(3), bam(3,1), bam(5)];
     const st = claimState(concealed, bam(4), 1, 0);
     expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pass');
   });
 
+  it('only the seat right of the discarder may chow', () => {
+    withTuning(makeTuning({ chowMode: 'standard' }), () => {
+      const concealed = [bam(3), bam(5), chr(1)];
+      const right = claimState(concealed, bam(4), 1, 0);
+      expect(chooseClaimDecision(right, 1, cleanPlan('bamboo')).type).toBe('chow');
+      const notRight = claimState(concealed, bam(4), 2, 0);
+      expect(chooseClaimDecision(notRight, 2, cleanPlan('bamboo')).type).toBe('pass');
+    });
+  });
+
+  it('does not break a good pair for a chow while the pung is realistic', () => {
+    withTuning(makeTuning({ chowMode: 'standard' }), () => {
+      // holds b3,b3 (a pair) and b5; discard b4. The only chow uses a b3 -> breaks the pair.
+      const concealed = [bam(3), bam(3,1), bam(5)];
+      const st = claimState(concealed, bam(4), 1, 0);
+      expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pass');
+    });
+  });
+
   it('takes the chow once a copy of the pair is visible (pung unlikely)', () => {
-    const concealed = [bam(3), bam(3,1), bam(5)];
-    const st = claimState(concealed, bam(4), 1, 0);
-    const withCopy = { ...st, discardPool: [bam(3,2), bam(4)] }; // a b3 already discarded
-    expect(chooseClaimDecision(withCopy, 1, cleanPlan('bamboo')).type).toBe('chow');
+    withTuning(makeTuning({ chowMode: 'standard' }), () => {
+      const concealed = [bam(3), bam(3,1), bam(5)];
+      const st = claimState(concealed, bam(4), 1, 0);
+      const withCopy = { ...st, discardPool: [bam(3,2), bam(4)] }; // a b3 already discarded
+      expect(chooseClaimDecision(withCopy, 1, cleanPlan('bamboo')).type).toBe('chow');
+    });
   });
 });
 

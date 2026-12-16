@@ -48,8 +48,8 @@ export const DEFAULT_KEEP: Readonly<KeepTable> = {
   inTerminal:         8,
   inIsolated:         9,
   inRun:             10,
-  dragon:            11,
-  ownWind:           11,
+  dragon:             7,  // lone: shed before terminals and isolated tiles
+  ownWind:            7,  // (simulator 2026-12-16; was 11 for both)
   inPair:            12,
   dragonPair:        14,
   ownWindPair:       14,
@@ -117,16 +117,16 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   crowdPenalty:      0,
   pComplete:         [1, 0.45, 0.2, 0.08, 0.03],
   normalPlanEv:      40,
-  commitMargin:      2,
+  commitMargin:      1,
   keep:              {},
-  dangerScale:       4,
+  dangerScale:       2,
   baseHonourRisk:    0.4,
   pungOnlyShare:     0.5,
   fishingBonus:      0.25,
   earlyGameTurns:    12,
   minGlobalScale:    0.2,
   dragonSeenBonus:   0,
-  chowMode:          'standard',
+  chowMode:          'never',   // scored more over 40,000 hands than chowing when it fits
 };
 
 /** Build a tuning from partial overrides on top of the defaults. */

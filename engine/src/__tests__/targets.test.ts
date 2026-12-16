@@ -347,13 +347,13 @@ describe('chooseSpecialTarget / assessHand commit policy', () => {
 
 describe('nudgeSpecialTarget / adviseSeat nudge', () => {
   // Clean Pairs three away: 4 circle pairs + 2 circle singles + a lone dragon.
-  // EV = 0.08 x 500 = 40: meets the nudge bar (x1) but not the commit bar (x2).
+  // EV = 0.08 x 500 = 40: meets both the nudge bar and the commit bar (x1).
   const threeAway = [...pr(cir, 1), ...pr(cir, 2), ...pr(cir, 4), ...pr(cir, 5),
     cir(7), cir(8), dragon('red')];
 
-  it('nudges a target the AI would not yet commit to', () => {
+  it('nudges a target at the same bar the AI commits at', () => {
     const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
-    expect(chooseSpecialTarget(st, 0)).toBeNull();
+    expect(chooseSpecialTarget(st, 0)?.name).toBe('Clean Pairs');
     const nudge = nudgeSpecialTarget(st, 0);
     expect(nudge).not.toBeNull();
     expect(nudge!.name).toBe('Clean Pairs');
@@ -370,7 +370,7 @@ describe('nudgeSpecialTarget / adviseSeat nudge', () => {
     const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
     const advice = adviseSeat(st, 0);
     expect(advice.nudge?.name).toBe('Clean Pairs');
-    expect(advice.plan.special).toBeNull(); // the AI itself has not committed
+    expect(advice.plan.special?.name).toBe('Clean Pairs');
   });
 });
 

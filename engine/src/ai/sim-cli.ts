@@ -7,6 +7,9 @@
  *   npx tsx src/ai/sim-cli.ts run <experiment> [hands] --knit   # with knitting & crocheting allowed
  *
  * Runs locally and touches nothing else; nothing here is deployed.
+ *
+ * 'current' means DEFAULT_TUNING. It changed on 2026-12-16, so the experiment
+ * labels and results from before then refer to the older defaults.
  */
 
 import { simulate, compare, Variant } from './simulate.js';

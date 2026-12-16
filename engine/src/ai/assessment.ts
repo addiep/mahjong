@@ -85,9 +85,9 @@ const NORMAL_PLAN_EV = 40;
 const COMMIT_MARGIN = 2;
 
 /**
- * The hint nudge (Module 4.7) is deliberately chattier than the AI's own
- * commit test: it speaks up as soon as a target merely matches the normal
- * plan's expectation, rather than doubling it.
+ * The hint nudge (Module 4.7) speaks up as soon as a target matches the normal
+ * plan's expectation. Since the 2026-12-16 tuning the AI commits at the same
+ * bar (commitMargin 1), so nudge and commitment now agree.
  */
 const NUDGE_MARGIN = 1;
 

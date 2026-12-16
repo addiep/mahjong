@@ -22,7 +22,7 @@ describe('AiTuning', () => {
 
 describe('simulate', () => {
   const a = { label: 'A', tuning: makeTuning() };
-  const b = { label: 'B', tuning: makeTuning({ chowMode: 'never' }) };
+  const b = { label: 'B', tuning: makeTuning({ chowMode: 'standard' }) };
 
   it('is reproducible for the same seed', async () => {
     const r1 = await simulate([a, b], { hands: 6, seed: 7 });
