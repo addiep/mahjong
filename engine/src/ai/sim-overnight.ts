@@ -24,7 +24,7 @@ for (const [exp, e] of Object.entries(EXPERIMENTS)) {
   if (only && !only.includes(exp)) continue;
   for (const c of e.challengers) jobs.push({ exp, label: c.label, knit: false });
 }
-for (const exp of ['specials', 'combined']) {
+for (const exp of ['specials', 'combined', 'final']) {
   if (only && !only.includes(exp)) continue;
   for (const c of EXPERIMENTS[exp]!.challengers) jobs.push({ exp, label: c.label, knit: true });
 }

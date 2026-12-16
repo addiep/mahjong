@@ -78,6 +78,15 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('margin 0.5 (more eager)', { commitMargin: 0.5 }),
     ],
   },
+  'final': {
+    question: 'C2. Both honours at 7 combined with the other winning changes.',
+    challengers: [
+      v('honours7 nochow m1 d2', { keep: { dragon: 7, ownWind: 7 }, chowMode: 'never', commitMargin: 1, dangerScale: 2 }),
+      v('honours7 nochow m0.5 d2', { keep: { dragon: 7, ownWind: 7 }, chowMode: 'never', commitMargin: 0.5, dangerScale: 2 }),
+      v('honours7 chows m0.5 d2', { keep: { dragon: 7, ownWind: 7 }, commitMargin: 0.5, dangerScale: 2 }),
+      v('honours7 nochow only', { keep: { dragon: 7, ownWind: 7 }, chowMode: 'never' }),
+    ],
+  },
   'specials': {
     question: 'Q6b. How eager should I be for special hands (incl. knitting/crocheting with --knit)?',
     challengers: [
