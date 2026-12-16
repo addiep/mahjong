@@ -63,9 +63,20 @@ function pickBritishVoice(): SpeechSynthesisVoice | undefined {
     ?? cachedVoices.find(v => v.lang?.startsWith('en-GB'));
 }
 
+/**
+ * What to say aloud for an event line. Discards are by far the most frequent,
+ * so only the tile is spoken ('AI4 discarded the 4 of characters' becomes
+ * '4 characters'). The written log keeps the full line, and every other event
+ * is spoken as written.
+ */
+export function spokenText(text: string): string {
+  const discard = /^.+ discarded the (.+)$/.exec(text);
+  return discard ? discard[1]!.replace(' of ', ' ') : text;
+}
+
 export function speak(text: string): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(spokenText(text));
   const voice = pickBritishVoice();
   if (voice) {
     utterance.voice = voice;
