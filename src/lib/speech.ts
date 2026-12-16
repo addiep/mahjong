@@ -71,7 +71,9 @@ function pickBritishVoice(): SpeechSynthesisVoice | undefined {
  */
 export function spokenText(text: string): string {
   const discard = /^.+ discarded the (.+)$/.exec(text);
-  return discard ? discard[1]!.replace(' of ', ' ') : text;
+  if (discard) return discard[1]!.replace(' of ', ' ');
+  // Voices read 'punged' with a soft g (as in 'lunged'); respell it.
+  return text.replace(/\bpunged\b/g, 'pungd');
 }
 
 export function speak(text: string): void {
