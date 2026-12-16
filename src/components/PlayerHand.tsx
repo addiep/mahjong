@@ -26,7 +26,7 @@
  *    brand-new kong rather than promoting an existing exposed pung.
  *
  * Order: the hand sorts itself whenever its tiles change (see useHandOrder).
- * The K and C buttons regroup it for knitting or crocheting; they are toggles,
+ * Two buttons regroup it for knitting or crocheting; they are toggles,
  * shown only when the hand has enough suited tiles (see knitCandidates).
  * The tile just drawn is ringed in gold.
  */
@@ -87,13 +87,13 @@ export interface PlayerHandProps {
   readonly drawnTileId?: TileId | null | undefined;
   /** Which grouped view is switched on, if any. */
   readonly knitView?: KnitMode | null | undefined;
-  /** Supplying this allows the K and C buttons, when the hand suits them. */
+  /** Supplying this allows the knitting and crocheting buttons, when the hand suits them. */
   readonly onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
 }
 
 const KNIT_BUTTONS = [
-  { mode: 'knitting', label: 'K', title: 'Group for knitting' },
-  { mode: 'crocheting', label: 'C', title: 'Group for crocheting' },
+  { mode: 'knitting', label: 'Rearrange for knitting?', title: 'Group for knitting' },
+  { mode: 'crocheting', label: 'Rearrange for crocheting?', title: 'Group for crocheting' },
 ] as const;
 
 export function PlayerHand({

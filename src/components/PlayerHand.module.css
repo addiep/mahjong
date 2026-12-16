@@ -10,6 +10,8 @@
 .toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;  /* the two rearrange buttons are wide on a narrow screen */
+  justify-content: center;
   gap: 8px;
   /* Holds the buttons' height, so the hand does not jump when one appears. */
   min-height: 24px;
