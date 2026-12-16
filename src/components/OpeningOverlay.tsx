@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { diceTotal, wallSeatFor, type GameState, type SeatIndex } from '@mahjong/engine';
-import { Dice } from './Dice';
+import { Dice, type ThrowSide } from './Dice';
 import styles from './Opening.module.css';
 
-export function OpeningOverlay({ state, localSeat, onThrow }: {
+export function OpeningOverlay({ state, localSeat, throwFrom, onThrow }: {
   state: GameState;
   localSeat: SeatIndex | undefined;
+  /** Which side of the table, as drawn, the thrower sits on. */
+  throwFrom: ThrowSide;
   onThrow?: (() => void) | undefined;
 }) {
   const opening = state.opening!;
@@ -38,7 +40,7 @@ export function OpeningOverlay({ state, localSeat, onThrow }: {
 
   return (
     <div className={styles.overlay} data-stage={stage}>
-      {stage === 'rolled' && dice && <Dice key={round} roll={dice} />}
+      {stage === 'rolled' && dice && <Dice key={round} roll={dice} from={throwFrom} />}
       <p className={styles.title} aria-live="polite">{title}</p>
       {stage === 'throw' && mine && onThrow && (
         <button

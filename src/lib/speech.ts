@@ -63,6 +63,36 @@ function pickBritishVoice(): SpeechSynthesisVoice | undefined {
     ?? cachedVoices.find(v => v.lang?.startsWith('en-GB'));
 }
 
+// Voices handed out to players, best first. Which of these exist depends on the
+// computer and browser; novelty voices are deliberately left out.
+const PLAYER_VOICE_NAMES = [
+  'Daniel', 'Karen', 'Moira', 'Rishi', 'Tessa', 'Kate', 'Serena',
+  'Google UK English Female', 'Google UK English Male', 'Samantha',
+];
+
+let speakers: string[] = [];
+
+/**
+ * Tell the voiceover who is playing, so each player's events get their own
+ * voice. Sorted, so a player keeps the same voice when the seats rotate.
+ */
+export function setSpeakers(names: readonly string[]): void {
+  speakers = [...names].sort();
+}
+
+/** The voice (and pitch) for an event line, chosen by whose name it starts with. */
+function playerVoice(text: string): { voice: SpeechSynthesisVoice | undefined; pitch: number } {
+  const who = speakers.findIndex(name => text.startsWith(`${name} `));
+  if (who < 0) return { voice: pickBritishVoice(), pitch: 1 };
+  if (cachedVoices.length === 0) refreshVoices();
+  const found = PLAYER_VOICE_NAMES
+    .map(n => cachedVoices.find(v => v.lang?.startsWith('en') && (v.name === n || v.name.startsWith(`${n} (`))))
+    .filter((v): v is SpeechSynthesisVoice => v !== undefined);
+  if (found.length === 0) return { voice: pickBritishVoice(), pitch: 1 };
+  // With fewer voices than players, a second round is told apart by pitch.
+  return { voice: found[who % found.length], pitch: who < found.length ? 1 : 1.3 };
+}
+
 /**
  * What to say aloud for an event line. Discards are by far the most frequent,
  * so only the tile is spoken ('AI4 discarded the 4 of characters' becomes
@@ -79,7 +109,8 @@ export function spokenText(text: string): string {
 export function speak(text: string): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const utterance = new SpeechSynthesisUtterance(spokenText(text));
-  const voice = pickBritishVoice();
+  const { voice, pitch } = playerVoice(text);
+  utterance.pitch = pitch;
   if (voice) {
     utterance.voice = voice;
     utterance.lang = voice.lang;

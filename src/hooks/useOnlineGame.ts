@@ -17,6 +17,7 @@ import {
   type HandScorePayload,
 } from '@mahjong/engine';
 import { buildHintText, type HandScoreInfo } from '../lib/game-helpers';
+import { setSpeakers } from '../lib/speech';
 
 /**
  * Populated by OnlineLobby when game_start fires.
@@ -65,6 +66,7 @@ export function useOnlineGame(
     socket.on('game_state', (newState: GameState) => {
       setOnlineConnected(true); // receiving state confirms the connection is live
       setOnlineState(newState);
+      setSpeakers(newState.players.map(p => p.name));
       // Clear the score panel as soon as the new hand starts.
       if (newState.phase !== 'HAND_OVER') {
         setOnlineHandScore(null);

@@ -471,7 +471,14 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
 
       <WallFrame stacks={stacks} eastSide={eastSide} counted={counted}>
         {opening && (
-          <OpeningOverlay state={state} localSeat={localSeat} onThrow={onThrowDice} />
+          <OpeningOverlay
+            state={state}
+            localSeat={localSeat}
+            throwFrom={seatPositions(state.config.playerCount)[
+              (opening.thrower - base + state.config.playerCount) % state.config.playerCount
+            ] ?? 'bottom'}
+            onThrow={onThrowDice}
+          />
         )}
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
