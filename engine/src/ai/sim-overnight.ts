@@ -24,7 +24,10 @@ for (const [exp, e] of Object.entries(EXPERIMENTS)) {
   if (only && !only.includes(exp)) continue;
   for (const c of e.challengers) jobs.push({ exp, label: c.label, knit: false });
 }
-if (!only || only.includes('specials')) for (const c of EXPERIMENTS['specials']!.challengers) jobs.push({ exp: 'specials', label: c.label, knit: true });
+for (const exp of ['specials', 'combined']) {
+  if (only && !only.includes(exp)) continue;
+  for (const c of EXPERIMENTS[exp]!.challengers) jobs.push({ exp, label: c.label, knit: true });
+}
 
 mkdirSync('sim-results', { recursive: true });
 const startedAt = Date.now();

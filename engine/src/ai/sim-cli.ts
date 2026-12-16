@@ -68,6 +68,16 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
     question: 'F4. Shed a lone dragon early (keep 5.5) but hold it once copies are already out: bonus per visible copy.',
     challengers: [2, 4, 6].map(n => v(`lone dragon 5.5 + ${n} per seen copy`, { keep: { dragon: 5.5 }, dragonSeenBonus: n })),
   },
+  'combined': {
+    question: 'C1. Do the winning settings still win when put together?',
+    challengers: [
+      v('all four changes', { keep: { dragon: 7 }, chowMode: 'never', commitMargin: 1, dangerScale: 2 }),
+      v('all but the chow rule', { keep: { dragon: 7 }, commitMargin: 1, dangerScale: 2 }),
+      v('dragon 5.5 + own wind 5.5', { keep: { dragon: 5.5, ownWind: 5.5 } }),
+      v('dragon 7 + own wind 7', { keep: { dragon: 7, ownWind: 7 } }),
+      v('margin 0.5 (more eager)', { commitMargin: 0.5 }),
+    ],
+  },
   'specials': {
     question: 'Q6b. How eager should I be for special hands (incl. knitting/crocheting with --knit)?',
     challengers: [
