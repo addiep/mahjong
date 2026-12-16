@@ -42,42 +42,36 @@
  * vs. dead segment is sliced from; see MJrules.md / DECISIONS.md for the
  * corrected entry.
  *
- * Todo B (2026-07-02): `wallBreak` rotates the whole ring so the wall
- * doesn't always break at the same top-left corner. Purely cosmetic --
- * App passes a fresh random offset each hand.
+ * The ring is always four walls of 18 stacks, shrunk if the window is small, so
+ * that counting along a wall with the dice means what it says. Which stacks are
+ * left comes from the engine's `wallView`; this only places them on screen.
  */
 
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { RING_STACKS, STACKS_PER_WALL, type WallStack } from '@mahjong/engine';
 import styles from './Wall.module.css';
 
 const PITCH  = 36;  // spacing between stack centres along an edge
+const DEPTH  = 46;  // how far a stack reaches in from its edge
 const MARGIN = 22;  // distance from the frame edge to a stack's centre line
-const MAX_PER_SIDE = 18;  // max stacks per side (2 × 18 = 36 tiles per side)
+const SIDE   = STACKS_PER_WALL * PITCH;
 
 interface Slot { readonly x: number; readonly y: number; readonly vertical: boolean; }
 
-/** Stack positions around the rectangle perimeter, walking clockwise from top-left.
- *  Each side is capped at MAX_PER_SIDE stacks to match a real game wall. */
-function perimeterSlots(w: number, h: number): Slot[] {
-  const m = MARGIN;
-
-  const top: Slot[] = [];
-  for (let x = m; x <= w - m; x += PITCH) top.push({ x, y: m, vertical: false });
-
-  const right: Slot[] = [];
-  for (let y = m + PITCH; y <= h - m; y += PITCH) right.push({ x: w - m, y, vertical: true });
-
-  const bottom: Slot[] = [];
-  for (let x = w - m - PITCH; x >= m; x -= PITCH) bottom.push({ x, y: h - m, vertical: false });
-
-  const left: Slot[] = [];
-  for (let y = h - m - PITCH; y >= m + PITCH; y -= PITCH) left.push({ x: m, y, vertical: true });
-
+/**
+ * The 72 stack positions, clockwise: top wall, right, bottom, left, each
+ * starting at the right-hand end as its owner sees it.
+ */
+function perimeterSlots(w: number, h: number, scale: number): Slot[] {
+  const p = PITCH * scale;
+  const m = MARGIN * scale;
+  const along = (centre: number, i: number) => centre + (i - (STACKS_PER_WALL - 1) / 2) * p;
+  const side = (fn: (i: number) => Slot) => Array.from({ length: STACKS_PER_WALL }, (_, i) => fn(i));
   return [
-    ...top.slice(0, MAX_PER_SIDE),
-    ...right.slice(0, MAX_PER_SIDE),
-    ...bottom.slice(0, MAX_PER_SIDE),
-    ...left.slice(0, MAX_PER_SIDE),
+    ...side(i => ({ x: along(w / 2, i), y: m, vertical: false })),
+    ...side(i => ({ x: w - m, y: along(h / 2, i), vertical: true })),
+    ...side(i => ({ x: along(w / 2, STACKS_PER_WALL - 1 - i), y: h - m, vertical: false })),
+    ...side(i => ({ x: m, y: along(h / 2, STACKS_PER_WALL - 1 - i), vertical: true })),
   ];
 }
 
@@ -96,92 +90,70 @@ function useElementSize<T extends HTMLElement>(ref: RefObject<T>): { w: number; 
 }
 
 /**
- * Renders one stack at a slot.
- *
- * Full stack (half=false): darker bottom tile + lighter top tile at −12 px.
- * Single remaining tile (half=true): darker bottom tile acts as a depth shadow;
- * a same-shade tile sits above it at −6 px (half depth) so it reads as 3D.
+ * One stack at a slot: darker bottom tile, lighter top tile raised onto it, and
+ * on two stacks near the break a loose tile on top of both. A lone tile is drawn
+ * half raised so it still reads as solid.
  */
-function Stack({ slot, half }: { slot: Slot; half: boolean }) {
+function Stack({ stack, ring, slot, scale, counted }: {
+  stack: WallStack; ring: number; slot: Slot; scale: number; counted: boolean;
+}) {
   return (
     <div
-      className={styles.stack}
+      className={`${styles.stack} ${counted ? styles.counted : ''}`}
+      data-ring={ring}
       style={{
         left: `${slot.x}px`,
         top: `${slot.y}px`,
-        transform: `translate(-50%, -50%) rotate(${slot.vertical ? 90 : 0}deg)`,
+        transform: `translate(-50%, -50%) rotate(${slot.vertical ? 90 : 0}deg) scale(${scale})`,
+        zIndex: stack.loose ? 1 : undefined,
       }}
     >
-      <span className={`${styles.backTile} ${styles.backBottom}`} />
-      {half
-        ? <span className={`${styles.backTile} ${styles.backHalfTop}`} />
-        : <span className={`${styles.backTile} ${styles.backTop}`} />
-      }
+      {stack.bottom && <span className={`${styles.backTile} ${styles.backBottom}`} />}
+      {stack.top && (
+        <span className={`${styles.backTile} ${stack.bottom ? styles.backTop : styles.backHalfTop}`} />
+      )}
+      {stack.loose && <span className={`${styles.backTile} ${styles.backLoose}`} />}
     </div>
   );
 }
 
 export interface WallFrameProps {
-  /** Live (normally drawable) tiles remaining; two tiles per stack. */
-  readonly liveCount: number;
-  /** Tiles remaining at the far end (the loose / kong-replacement end). */
-  readonly deadCount: number;
+  /** The 72 stacks in ring order, from the right-hand end of East's wall. */
+  readonly stacks: readonly WallStack[];
+  /** Which side of the screen East sits on: 0 top, 1 right, 2 bottom, 3 left. */
+  readonly eastSide: number;
+  /** Ring indices to pick out, while the dice are being counted. */
+  readonly counted?: ReadonlySet<number> | undefined;
   /** The discard pool, rendered inset within the ring. */
   readonly children: ReactNode;
-  /**
-   * Where the wall appears broken, as a fraction (0 to 1) of the way round the
-   * ring (Todo B). Cosmetic only. A fraction, so that screens of different
-   * sizes break at about the same place. Undefined = the top-left corner.
-   */
-  readonly wallBreak?: number | undefined;
 }
 
-export function WallFrame({ liveCount, deadCount, children, wallBreak }: WallFrameProps) {
+export function WallFrame({ stacks, eastSide, counted, children }: WallFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(ref);
-  const baseSlots = w > 0 && h > 0 ? perimeterSlots(w, h) : [];
-  const cap = baseSlots.length;
-  const offset = cap > 0 ? Math.floor((wallBreak ?? 0) * cap) % cap : 0;
-  const slots = offset > 0 ? [...baseSlots.slice(offset), ...baseSlots.slice(0, offset)] : baseSlots;
-
-  const liveStacks = Math.min(cap, Math.ceil(liveCount / 2));
-  const deadStacks = Math.min(Math.max(0, cap - liveStacks), Math.ceil(deadCount / 2));
+  // The side walls must clear the top and bottom ones, and vice versa.
+  const scale = Math.min(1, h / (SIDE + 24), (w - 2 * DEPTH - 20) / SIDE);
+  const slots = w > 0 && h > 0 && scale > 0 ? perimeterSlots(w, h, scale) : [];
+  const inset = `${Math.round(48 * Math.max(0, scale))}px`;
 
   return (
     <div
       ref={ref}
       className={styles.frame}
-      aria-label={`Wall: ${liveCount + deadCount} tiles remaining`}
+      aria-label={`Wall: ${stacks.reduce((n, s) => n + +s.top + +s.bottom + +s.loose, 0)} tiles remaining`}
     >
-      {/*
-        Live wall: anchored at the far/high end (index cap-1) and recedes from
-        its near edge (index cap-liveStacks) upward toward cap-1 as tiles are
-        drawn -- increasing index walks the ring clockwise (see
-        perimeterSlots), so normal draws deplete the wall clockwise.
-      */}
-      {slots.slice(cap - liveStacks).map((slot, i) => (
-        <Stack
-          key={`L${i}`}
-          slot={slot}
-          half={liveCount % 2 === 1 && i === 0}
-        />
-      ))}
+      {slots.length > 0 && stacks.map((stack, ring) => {
+        const slot = slots[(ring + eastSide * STACKS_PER_WALL) % RING_STACKS]!;
+        // Gaps are still rendered, so tiles can fly from where they were.
+        return (
+          <Stack key={ring} stack={stack} ring={ring} slot={slot} scale={scale}
+            counted={counted?.has(ring) ?? false} />
+        );
+      })}
 
-      {/*
-        Dead / loose-tile wall: anchored at the near/low end (index 0) and
-        recedes from its high edge (index deadStacks-1) down toward 0 --
-        decreasing index walks the ring anticlockwise, the opposite sense
-        from the live wall, since the two are opposite ends of one strip.
-      */}
-      {deadStacks > 0 && slots.slice(0, deadStacks).map((slot, j) => (
-        <Stack
-          key={`D${j}`}
-          slot={slot}
-          half={deadCount % 2 === 1 && j === deadStacks - 1}
-        />
-      ))}
-
-      <div className={styles.inner}>{children}</div>
+      <div className={styles.inner} style={{ left: inset, top: inset, right: inset, bottom: inset } as CSSProperties}>
+        {children}
+      </div>
     </div>
   );
 }

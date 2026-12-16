@@ -37,6 +37,11 @@ import type {
   GameState, PlayerState, SeatIndex, Wind, DeclaredMeld, TileId, ClaimDecision,
   TableInference, KnitMode,
 } from '@mahjong/engine';
+import {
+  STACKS_PER_WALL, dealtTo, diceTotal, wallSeatFor, wallStart, wallView,
+} from '@mahjong/engine';
+import { OpeningOverlay } from './OpeningOverlay';
+import { useDealProgress, type DealProgress } from '../hooks/useDealProgress';
 import { Tile } from './Tile';
 import { PlayerHand } from './PlayerHand';
 import { WallFrame } from './Wall';
@@ -75,11 +80,8 @@ export interface BoardProps {
   readonly inference?: TableInference | undefined;
   /** Seats a human controls; the ActionBar is hidden for AI pending seats. */
   readonly humanSeats?: ReadonlySet<number> | undefined;
-  /**
-   * Where the wall appears broken, 0 to 1 round the ring (Todo B). Cosmetic;
-   * chosen by the server each hand.
-   */
-  readonly wallBreak?: number | undefined;
+  /** The local player presses "Throw dice". */
+  readonly onThrowDice?: (() => void) | undefined;
   /** Small-window layout (Todo L8): melds beside the hand, narrower sides. */
   readonly compact?: boolean | undefined;
   /** The K / C grouping of the local hand, held by App so it lasts across deals. */
@@ -103,13 +105,15 @@ export function Board({
   lastEvents,
   scores,
   inference,
-  wallBreak,
+  onThrowDice,
   compact = false,
   knitView,
   onKnitViewChange,
 }: BoardProps) {
   const { players, config, currentSeat, phase } = state;
   const base = localSeat ?? currentSeat;
+  const opening = state.opening;
+  const deal = useDealProgress(state);
   const positions = seatPositions(config.playerCount);
 
   const seatByPosition = new Map<SeatPosition, PlayerState>();
@@ -123,12 +127,14 @@ export function Board({
     const player = seatByPosition.get(position);
     if (!player) return <div className={styles.seatEmpty} aria-hidden="true" />;
     const isInteractive = player.seat === base;
-    const isDiscarding = isInteractive && phase === 'DISCARDING' && player.seat === currentSeat;
+    const isDiscarding =
+      !opening && isInteractive && phase === 'DISCARDING' && player.seat === currentSeat;
     return (
       <SeatPanel
         player={player}
         position={position}
-        isCurrent={player.seat === currentSeat}
+        pending={opening ? pendingHand(state, player, deal) : undefined}
+        isCurrent={opening ? player.seat === opening.thrower && !deal : player.seat === currentSeat}
         faceDown={!revealAll && player.seat !== base}
         interactive={isInteractive}
         isDiscarding={isDiscarding}
@@ -172,17 +178,49 @@ export function Board({
       <div className={styles.slotRight}>{renderSeat('right')}</div>
 
       <div className={styles.slotCentre}>
-        <DiscardArea state={state} wallBreak={wallBreak} compact={compact} />
+        <DiscardArea
+          state={state}
+          compact={compact}
+          deal={deal}
+          localSeat={localSeat}
+          base={base}
+          onThrowDice={onThrowDice}
+        />
       </div>
 
       <div className={styles.slotBottom}>
         {renderSeat('bottom')}
-        {onClaimResponse && (
+        {onClaimResponse && !opening && (
           <ActionBar state={state} onClaim={onClaimResponse} humanSeats={humanSeats} />
         )}
       </div>
     </div>
   );
+}
+
+// --- The hand while it is being dealt -----
+
+interface PendingHand {
+  /** The hand's places; a flower sits in one until it is replaced. */
+  readonly hand:  readonly PlayerState['concealed'][number][];
+  /** How many of those places are filled. */
+  readonly held:  number;
+  readonly bonus: PlayerState['bonusTiles'];
+}
+
+function pendingHand(state: GameState, player: PlayerState, deal: DealProgress | null): PendingHand {
+  // Flowers are replaced in seat order, East's first.
+  const before = state.players.slice(0, player.seat).reduce((n, p) => n + p.bonusTiles.length, 0);
+  const count = player.bonusTiles.length;
+  const done = Math.max(0, Math.min(count, (deal?.flowers ?? 0) - before));
+  const kept = player.concealed.length - count;
+  const hand = player.concealed.map((tile, i) =>
+    i < kept + done ? tile : player.bonusTiles[i - kept]!);
+  return {
+    hand,
+    held: deal ? dealtTo(player.seat, deal.landed) : 0,
+    bonus: player.bonusTiles.slice(0, done),
+  };
 }
 
 // --- Seat panel -----
@@ -191,8 +229,10 @@ function SeatPanel({
   player, position, isCurrent, faceDown, interactive, isDiscarding,
   onDiscard, onDeclareWin, onAddKong, addKongOptions,
   onConcealedKong, concealedKongOptions, drawnTileId, compact,
-  knitView, onKnitViewChange,
+  knitView, onKnitViewChange, pending,
 }: {
+  /** Set during the opening: what is in the hand and set aside so far. */
+  pending?: PendingHand | undefined;
   player: PlayerState;
   position: SeatPosition;
   isCurrent: boolean;
@@ -214,7 +254,25 @@ function SeatPanel({
   // Compact layout: smaller side hands, so they clear the score panel above.
   const handSize = position === 'bottom' ? 68 : compact && vertical ? 40 : 50;
 
-  const handBlock = interactive && !faceDown ? (
+  const bonusTiles = pending ? pending.bonus : player.bonusTiles;
+  const handBlock = pending ? (
+    // Every place is laid out from the start, so nothing moves as tiles arrive.
+    <div
+      className={`${styles.hand} ${vertical ? styles.handVertical : ''}`}
+      // Your own hand leaves room for the buttons that appear above it in play.
+      style={{ justifyContent: 'center', paddingTop: interactive ? 30 : undefined }}
+    >
+      {pending.hand.map((tile, i) => (
+        <span
+          key={i}
+          data-slot={`${player.seat}-${i}`}
+          style={{ display: 'flex', visibility: i < pending.held ? 'visible' : 'hidden' }}
+        >
+          <Tile tile={tile} size={handSize} faceDown={faceDown} />
+        </span>
+      ))}
+    </div>
+  ) : interactive && !faceDown ? (
     <PlayerHand
       tiles={player.concealed}
       size={handSize}
@@ -237,14 +295,14 @@ function SeatPanel({
     </div>
   );
 
-  const exposedBlock = (player.melds.length > 0 || player.bonusTiles.length > 0) ? (
+  const exposedBlock = (player.melds.length > 0 || bonusTiles.length > 0) ? (
     <div className={styles.melds}>
       {player.melds.map((meld, i) => (
         <MeldGroup key={i} meld={meld} size={handSize - 10} />
       ))}
-      {player.bonusTiles.length > 0 && (
+      {bonusTiles.length > 0 && (
         <div className={styles.bonus} title="Flowers and seasons">
-          {player.bonusTiles.map((tile) => (
+          {bonusTiles.map((tile) => (
             <Tile key={tile.id} tile={tile} size={handSize - 10} />
           ))}
         </div>
@@ -363,14 +421,35 @@ function discardStyle(id: string, index: number, grid: Grid, w: number, h: numbe
   return { left: `${left}px`, top: `${top}px`, ['--rot' as string]: `${rot}deg` } as CSSProperties;
 }
 
-function DiscardArea({ state, wallBreak, compact }: {
-  state: GameState; wallBreak?: number | undefined; compact: boolean;
+function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
+  state: GameState;
+  compact: boolean;
+  deal: DealProgress | null;
+  localSeat: SeatIndex | undefined;
+  base: SeatIndex;
+  onThrowDice?: (() => void) | undefined;
 }) {
-  const { discardPool, wall } = state;
+  const { discardPool, wall, opening, wallCut } = state;
   const poolRef = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(poolRef);
   const grid = discardGrid(w, h, discardPool.length, compact);
-  const current = state.players.find((p) => p.seat === state.currentSeat);
+  const current = state.players.find((p) => p.seat === (opening?.thrower ?? state.currentSeat));
+
+  // Screen side (0 top, 1 right, 2 bottom, 3 left) East's wall is on.
+  const eastSide = (2 - ((0 - base + 4) % 4) + 4) % 4;
+  const stacks = wallView(
+    opening
+      ? { cut: wallCut, broken: deal?.broken ?? false, dealSteps: deal?.taken ?? 0, replacements: deal?.flowers ?? 0 }
+      : { cut: wallCut, remaining: wall.live.length + wall.dead.length, replacements: wall.replacementsDrawn ?? 0 },
+  );
+  // Once a throw is in, pick out what it chose: the wall, then the stacks counted.
+  let counted: Set<number> | undefined;
+  if (opening?.stage === 'rolled' && opening.dice) {
+    const total = diceTotal(opening.dice);
+    const seat = opening.round === 1 ? wallSeatFor(total) : opening.thrower;
+    const length = opening.round === 1 ? STACKS_PER_WALL : total;
+    counted = new Set(Array.from({ length }, (_, i) => wallStart(seat) + i));
+  }
 
   const lastDiscardId = discardPool[discardPool.length - 1]?.id;
 
@@ -386,11 +465,14 @@ function DiscardArea({ state, wallBreak, compact }: {
     <div className={styles.centre}>
       <div className={styles.wallInfo}>
         <span className={styles.turnInfo}>
-          {current ? `${current.name}` : '—'} · {state.phase.toLowerCase().replace(/_/g, ' ')}
+          {current ? `${current.name}` : '—'} · {opening ? 'opening' : state.phase.toLowerCase().replace(/_/g, ' ')}
         </span>
       </div>
 
-      <WallFrame liveCount={wall.live.length} deadCount={wall.dead.length} wallBreak={wallBreak}>
+      <WallFrame stacks={stacks} eastSide={eastSide} counted={counted}>
+        {opening && (
+          <OpeningOverlay state={state} localSeat={localSeat} onThrow={onThrowDice} />
+        )}
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
             <div key={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, w, h)}>

@@ -7,7 +7,7 @@
  * only mirrors what it broadcasts and emits the local player's actions.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { OnlineSocket } from '../components/OnlineLobby';
 import {
   type GameState,
@@ -53,6 +53,9 @@ export function useOnlineGame(
   // speakEvents.
   const [onlineRevealAll, setOnlineRevealAll] = useState(false);
 
+  // The hand whose log is on screen.
+  const shownHand = useRef(-1);
+
   // -- Listen for game_state, game_event, disconnect and reconnect -----
 
   useEffect(() => {
@@ -69,11 +72,14 @@ export function useOnlineGame(
       // A fresh deal (empty pool, no melds yet) clears the previous hand's log.
       // The meld guard matters: a claim on the very first discard empties the
       // pool mid-hand, and that must NOT wipe the log.
+      // Only a new hand clears it, so the dice throws stay listed.
       if (
+        newState.handNumber !== shownHand.current &&
         newState.discardPool.length === 0 &&
         newState.players.every(p => p.melds.length === 0) &&
         newState.phase !== 'HAND_OVER'
       ) {
+        shownHand.current = newState.handNumber;
         clearEvents();
       }
     });
@@ -135,6 +141,9 @@ export function useOnlineGame(
       setOnlineRunningTotals([...payload.runningTotals]);
     });
 
+    // The first state of a game can arrive before these listeners exist.
+    socket.emit('request_state');
+
     return () => {
       socket.off('game_state');
       socket.off('game_event');
@@ -188,6 +197,10 @@ export function useOnlineGame(
     logEvent(buildHintText(onlineState, localSeat as SeatIndex));
   };
 
+  const handleOnlineThrowDice = () => {
+    socket?.emit('throw_dice');
+  };
+
   const handleOnlineNewHand = () => {
     // Clear local panel; server will broadcast the next dealt state.
     setOnlineHandScore(null);
@@ -210,5 +223,6 @@ export function useOnlineGame(
     handleOnlineSetRevealAll,
     handleOnlineHint,
     handleOnlineNewHand,
+    handleOnlineThrowDice,
   };
 }

@@ -43,6 +43,12 @@ import {
   GameRunner,
   HeuristicController,
   buildWall,
+  throwDice,
+  diceTotal,
+  wallSeatFor,
+  dealDurationMs,
+  OPENING_MS,
+  type Dice,
   createGameState,
   dispatch,
   DEFAULT_CONFIG,
@@ -734,12 +740,80 @@ export async function startGameSession(
         fallbackControllers.set(identity, ctrl);
         humanSockets.set(identity, socket);
         attachRevealAllListener(socket, identity);
+        attachOpeningListeners(socket, identity);
         continue;
       }
     }
     // No connected human at this identity -- always AI. (Positional AI
     // controllers are built fresh per hand in the loop below, at whatever
     // physical seat this identity currently occupies.)
+  }
+
+  // --- The opening of each hand: dice, wall break and deal -----
+
+  // Set while the server waits for a human to press "Throw dice".
+  let pendingThrow: { identity: number; done: () => void } | null = null;
+
+  // Per-socket listeners needed by the opening; re-attached on reconnect.
+  function attachOpeningListeners(socket: TypedSocket, identity: number): void {
+    socket.removeAllListeners('throw_dice');
+    socket.removeAllListeners('request_state');
+    const release = () => {
+      if (pendingThrow?.identity === identity) pendingThrow.done();
+    };
+    socket.on('throw_dice', release);
+    // A thrower who drops out has the dice thrown for them.
+    socket.on('disconnect', () => {
+      if (humanSockets.get(identity) === socket) release();
+    });
+    socket.on('request_state', () => {
+      if (!lastKnownState) return;
+      const seat = currentSeatOfIdentity.get(identity) ?? identity;
+      socket.emit('game_state', filterStateForSeat(lastKnownState, seat, revealAllFlags.get(identity) ?? false));
+    });
+  }
+
+  const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+  async function throwStage(state: GameState, round: 1 | 2, thrower: SeatIndex): Promise<Dice> {
+    const identity = seatAssignment[thrower] ?? thrower;
+    const human = humanSockets.get(identity)?.connected === true;
+    const stage = { round, thrower, human };
+    if (human) {
+      const pressed = new Promise<void>(resolve => {
+        pendingThrow = { identity, done: () => { pendingThrow = null; resolve(); } };
+      });
+      broadcastState({ ...state, opening: { ...stage, stage: 'throw' } });
+      await pressed;
+    } else {
+      broadcastState({ ...state, opening: { ...stage, stage: 'throw' } });
+      await pause(OPENING_MS.aiThrow);
+    }
+    const dice = throwDice();
+    const name = state.players[thrower]?.name ?? 'East';
+    const total = diceTotal(dice);
+    emitEvent(round === 1
+      ? `${name} threw ${total}: ${state.players[wallSeatFor(total)]?.name}'s wall`
+      : `${name} threw ${total}: break at stack ${total}`);
+    broadcastState({ ...state, opening: { ...stage, stage: 'rolled', dice } });
+    await pause(OPENING_MS.rolled);
+    return dice;
+  }
+
+  /** Runs the opening and returns the state play starts from. */
+  async function runOpening(state: GameState): Promise<GameState> {
+    const first = await throwStage(state, 1, 0);
+    const wallSeat = wallSeatFor(diceTotal(first));
+    const second = await throwStage(state, 2, wallSeat);
+    const cut = { wallSeat, count: diceTotal(second) };
+    const dealt: GameState = { ...state, wallCut: cut };
+    broadcastState({
+      ...dealt,
+      opening: { stage: 'deal', round: 2, thrower: wallSeat, human: false },
+    });
+    await pause(dealDurationMs(state.wall.replacementsDrawn ?? 0));
+    broadcastState(dealt);
+    return dealt;
   }
 
   // Display name per identity, fixed for the whole session regardless of
@@ -810,6 +884,7 @@ export async function startGameSession(
     ctrl.attachSocket(socket);
     ctrl.updateSeat(seat);
     attachRevealAllListener(socket, identity);
+    attachOpeningListeners(socket, identity);
 
     // If this is the creator, update the tracked socket ID so the between-hand
     // new_hand listener finds the right socket.
@@ -892,14 +967,13 @@ export async function startGameSession(
         // held the dealer (a full circuit), same as App.tsx's local mode.
         prevailingWind: roundWind,
         handNumber: handNumber++,
-        wallBreak: Math.random(),
       };
 
       // Fresh hand: do not carry event diffing across the deal boundary.
       prevEventState = null;
-      broadcastState(initialState);
+      const startState = await runOpening(initialState);
 
-      const runner     = new GameRunner(initialState, controllers, broadcastState);
+      const runner     = new GameRunner(startState, controllers, broadcastState);
       const finalState = await runner.run();
 
       // Broadcast the HAND_OVER state (winner's tiles revealed for display).

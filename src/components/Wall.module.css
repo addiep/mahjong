@@ -56,3 +56,13 @@
   border: 1.5px solid #0c322b;
   transform: translateY(-6px);
 }
+
+/* A loose tile, lifted from the break and set on top of the wall. */
+.backLoose {
+  background: #2f9b82;
+  border: 1.5px solid #e0b64a;
+  transform: translateY(-24px);
+}
+
+/* The stacks counted off by the second throw. */
+.counted .backTile { border-color: #f2c85b; box-shadow: 0 0 6px 1px rgba(242, 200, 91, 0.8); }

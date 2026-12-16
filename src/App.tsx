@@ -59,7 +59,7 @@ export function App() {
 
   // The drawn-tile gold border: only shown for the local player's own turn.
   const onlineDrawnTileId =
-    onlineState.phase === 'DISCARDING' && onlineState.currentSeat === localSeat
+    !onlineState.opening && onlineState.phase === 'DISCARDING' && onlineState.currentSeat === localSeat
       ? (onlineState.lastDrawnTileId ?? null)
       : null;
 
@@ -152,7 +152,7 @@ export function App() {
             knitView={knitView}
             onKnitViewChange={setKnitView}
             inference={!compact || showGuesses ? inferTable(onlineState) : undefined}
-            wallBreak={onlineState.wallBreak}
+            onThrowDice={online.handleOnlineThrowDice}
             lastEvents={events}
           />
         </ErrorBoundary>

@@ -43,6 +43,8 @@ export type PlayerCount = 3 | 4;
 export interface Wall {
   readonly live: readonly Tile[];
   readonly dead: readonly Tile[];
+  /** Replacement tiles drawn so far this hand (absent means none). */
+  readonly replacementsDrawn?: number;
 }
 
 /**
@@ -157,15 +159,16 @@ export function drawFromWall(wall: Wall): { tile: Tile | null; wall: Wall } {
  * Returns null (and the same wall) only when there are no tiles left at all.
  */
 export function drawReplacement(wall: Wall): { tile: Tile | null; wall: Wall } {
+  const replacementsDrawn = (wall.replacementsDrawn ?? 0) + 1;
   if (wall.dead.length > 0) {
     const tile = wall.dead[0]!;
     const dead = wall.dead.slice(1);
-    return { tile, wall: { ...wall, dead } };
+    return { tile, wall: { ...wall, dead, replacementsDrawn } };
   }
   if (wall.live.length > 0) {
     const live = wall.live.slice(0, -1);
     const tile = wall.live[wall.live.length - 1]!;
-    return { tile, wall: { ...wall, live } };
+    return { tile, wall: { ...wall, live, replacementsDrawn } };
   }
   return { tile: null, wall };
 }

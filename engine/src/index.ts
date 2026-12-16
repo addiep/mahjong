@@ -6,6 +6,7 @@
 
 export * from './tiles.js';
 export * from './wall.js';
+export * from './opening.js';
 export * from './game-state.js';
 export * from './turn-engine.js';
 export * from './game-runner.js';

@@ -1,0 +1,92 @@
+/* The opening of a hand: dice, throw button and tiles in flight. */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.title {
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.overlay[data-stage='deal'] .title { font-size: 13px; opacity: 0.8; }
+
+.throwBtn {
+  pointer-events: auto;
+  background: var(--accent);
+  color: #20140a;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 28px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.throwBtn:disabled { opacity: 0.6; cursor: default; }
+
+.dice { display: flex; gap: 26px; perspective: 500px; }
+
+.die {
+  --d: 52px;
+  width: var(--d);
+  height: var(--d);
+  perspective: 400px;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.45));
+}
+
+.cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  padding: 6px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fbf8ef, #e3ddc9);
+  border: 1px solid #b9b199;
+}
+
+.face1 { transform: translateZ(calc(var(--d) / 2)); }
+.face2 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)); }
+.face3 { transform: rotateY(90deg) translateZ(calc(var(--d) / 2)); }
+.face4 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)); }
+.face5 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
+.face6 { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
+
+.pip, .pipRed { width: 10px; height: 10px; border-radius: 50%; background: #23231d; }
+.pipRed { background: #c2362b; }
+
+.flyer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: #25856f;
+  border: 1.5px solid #16564a;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}

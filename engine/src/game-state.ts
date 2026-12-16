@@ -25,6 +25,7 @@
  */
 
 import { Tile, TileId, Wind, isBonus } from './tiles.js';
+import type { WallCut, OpeningStage } from './opening.js';
 import { Wall, Deal, PlayerCount, drawReplacement } from './wall.js';
 
 // --- Seat -----
@@ -294,11 +295,10 @@ export interface GameState {
   readonly phase:          GamePhase;
   /** The prevailing (round) wind for this hand. */
   readonly prevailingWind: Wind;
-  /**
-   * Where the wall appears broken, as a fraction (0 to 1) of the way round the
-   * table. Cosmetic only; set by the server for each hand so all players agree.
-   */
-  readonly wallBreak?:     number;
+  /** Where the dice broke the wall this hand. */
+  readonly wallCut?:       WallCut | undefined;
+  /** Set while the dice are being thrown and the tiles dealt. */
+  readonly opening?:       OpeningStage | undefined;
   /** Number of complete hands played before this one (0-indexed). */
   readonly handNumber:     number;
   /** Set when the hand ends; null while the hand is in progress. */

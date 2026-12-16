@@ -231,6 +231,11 @@ export interface ClientToServerEvents {
    */
   set_reveal_all: (data: { revealAll: boolean }) => void;
 
+  /** The human whose turn it is to throw the dice has pressed the button. */
+  throw_dice: () => void;
+  /** Sent once the client is listening, in case it missed the first state. */
+  request_state: () => void;
+
   // --- reconnection (Module 3.4) ---
   /**
    * Sent immediately on connection when the client has stored session credentials
