@@ -88,6 +88,14 @@ function playerVoice(text: string): { voice: SpeechSynthesisVoice | undefined; p
   const found = PLAYER_VOICE_NAMES
     .map(n => cachedVoices.find(v => v.lang?.startsWith('en') && (v.name === n || v.name.startsWith(`${n} (`))))
     .filter((v): v is SpeechSynthesisVoice => v !== undefined);
+  // Other systems (Windows, say) name their voices differently: make up the
+  // numbers from whatever other English voices are installed, British first.
+  if (found.length < speakers.length) {
+    const others = cachedVoices
+      .filter(v => v.lang?.startsWith('en') && !found.includes(v))
+      .sort((a, b) => Number(b.lang === 'en-GB') - Number(a.lang === 'en-GB'));
+    found.push(...others.slice(0, speakers.length - found.length));
+  }
   if (found.length === 0) return { voice: pickBritishVoice(), pitch: 1 };
   // With fewer voices than players, a second round is told apart by pitch.
   return { voice: found[who % found.length], pitch: who < found.length ? 1 : 1.3 };
