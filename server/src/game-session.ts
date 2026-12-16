@@ -741,12 +741,35 @@ export async function startGameSession(
         humanSockets.set(identity, socket);
         attachRevealAllListener(socket, identity);
         attachOpeningListeners(socket, identity);
+        attachAiAimsListener(socket, identity);
         continue;
       }
     }
     // No connected human at this identity -- always AI. (Positional AI
     // controllers are built fresh per hand in the loop below, at whatever
     // physical seat this identity currently occupies.)
+  }
+
+  // This hand's AI controllers by physical seat, for the Hint button.
+  let aiBySeat = new Map<number, HeuristicController>();
+
+  // Hint button: reveal what each AI seat is aiming for, to the asker only.
+  // Re-attached on reconnect, like the listeners above.
+  function attachAiAimsListener(socket: TypedSocket, identity: number): void {
+    socket.removeAllListeners('request_ai_aims');
+    socket.on('request_ai_aims', () => {
+      const state = lastKnownState;
+      const seat  = currentSeatOfIdentity.get(identity) ?? identity;
+      if (!state || state.phase !== 'DISCARDING' || state.currentSeat !== seat) return;
+      const aims = [...aiBySeat].map(([aiSeat, ai]) => {
+        const plan = ai.peekPlan(state);
+        const aim  = plan.special ? plan.special.name
+          : plan.mode === 'dirty' ? 'mixed hand'
+          : `${plan.targetSuit}`;
+        return `${state.players[aiSeat]?.name}: ${aim}`;
+      });
+      if (aims.length > 0) socket.emit('game_event', `Aiming for -- ${aims.join('; ')}.`);
+    });
   }
 
   // --- The opening of each hand: dice, wall break and deal -----
@@ -885,6 +908,7 @@ export async function startGameSession(
     ctrl.updateSeat(seat);
     attachRevealAllListener(socket, identity);
     attachOpeningListeners(socket, identity);
+    attachAiAimsListener(socket, identity);
 
     // If this is the creator, update the tracked socket ID so the between-hand
     // new_hand listener finds the right socket.
@@ -940,6 +964,7 @@ export async function startGameSession(
       // its local `onlineGameInfo.seat`/`isCreator` on receipt.
       const controllers: PlayerController[] = new Array(4);
       const names: string[] = new Array(4);
+      aiBySeat = new Map();
       for (let seat = 0; seat < 4; seat++) {
         const identity = seatAssignment[seat] ?? seat;
         names[seat] = namesByIdentity[identity] ?? `Player ${identity + 1}`;
@@ -951,7 +976,9 @@ export async function startGameSession(
           // Fresh AI controller every hand (strategy state resets), built at
           // this identity's current physical seat -- mirrors App.tsx's local
           // buildAiControllers.
-          controllers[seat] = new HeuristicController(seat as SeatIndex);
+          const ai = new HeuristicController(seat as SeatIndex);
+          aiBySeat.set(seat, ai);
+          controllers[seat] = ai;
         }
       }
       for (const [identity, socket] of humanSockets) {

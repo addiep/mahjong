@@ -233,6 +233,12 @@ export interface ClientToServerEvents {
 
   /** The human whose turn it is to throw the dice has pressed the button. */
   throw_dice: () => void;
+  /**
+   * Hint button: tell me what each AI seat is aiming for. Answered with a
+   * game_event to the asking socket only, and only on that player's turn to
+   * discard.
+   */
+  request_ai_aims: () => void;
   /** Sent once the client is listening, in case it missed the first state. */
   request_state: () => void;
 

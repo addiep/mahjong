@@ -144,6 +144,15 @@ export class HeuristicController implements PlayerController {
     return plan;
   }
 
+  /**
+   * What this seat is aiming for right now, without advancing or changing any
+   * of its strategy state. Used by the Hint button to reveal the AI's aims.
+   */
+  peekPlan(state: GameState): HandPlan {
+    return withTuning(this.tuning, () =>
+      assessHand(state, this.seat, this.mode, this.turnsTaken, inferTable(state)));
+  }
+
   async getDiscardAction(state: GameState, seat: SeatIndex): Promise<DiscardAction> {
     return withTuning(this.tuning, () => this.discardAction(state, seat));
   }
