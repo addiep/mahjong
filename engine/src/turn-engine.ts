@@ -201,6 +201,7 @@ function handleDiscarding(state: GameState, action: Action): GameState {
     }
 
     case 'DECLARE_WIN': {
+      if (isBarred(state, state.currentSeat)) throw new Error('DECLARE_WIN: barred by a false claim');
       const wp = state.players[state.currentSeat]!;
       // The winning tile is the one just drawn this turn (state.lastDrawnTileId),
       // not necessarily the last element of `concealed` -- that was a fragile
@@ -245,9 +246,16 @@ function handleClaimWindow(state: GameState, action: Action): GameState {
   const error    = validateClaimDecision(decision, claimer.concealed, discard, seat, state.currentSeat, state.config.playerCount);
   if (error !== null) throw new Error(`CLAIM_WINDOW: invalid claim from seat ${seat}: ${error}`);
 
+  if (decision.type === 'win' && isBarred(state, seat)) {
+    throw new Error(`CLAIM_WINDOW: seat ${seat} is barred by a false claim`);
+  }
+
   const newResponses = [...cw.responses] as (ClaimDecision | null)[];
   newResponses[seat] = decision;
-  const newState: GameState = { ...state, claimWindow: { responses: newResponses } };
+  const newState: GameState = {
+    ...noteFalseClaim(state, seat, decision),
+    claimWindow: { responses: newResponses },
+  };
 
   if (newResponses.some(r => r === null)) return newState;
   return resolveClaimWindow(newState);
@@ -264,7 +272,10 @@ function handleRobbingKong(state: GameState, action: Action): GameState {
 
   if (seat === rk.melderSeat) throw new Error('ROBBING_KONG: the kong declarer cannot rob their own kong');
   if (rk.responses[seat] !== null) throw new Error(`ROBBING_KONG: seat ${seat} has already responded`);
-  if (decision.type !== 'win' && decision.type !== 'pass') {
+  if (decision.type === 'win' && isBarred(state, seat)) {
+    throw new Error(`ROBBING_KONG: seat ${seat} is barred by a false claim`);
+  }
+  if (decision.type !== 'win' && decision.type !== 'pass' && decision.type !== 'false') {
     throw new Error(`ROBBING_KONG: only 'win' or 'pass' are allowed, got "${decision.type}"`);
   }
 
@@ -278,7 +289,10 @@ function handleRobbingKong(state: GameState, action: Action): GameState {
 
   const newResponses = [...rk.responses] as (ClaimDecision | null)[];
   newResponses[seat] = decision;
-  const newState: GameState = { ...state, robbingKong: { ...rk, responses: newResponses } };
+  const newState: GameState = {
+    ...noteFalseClaim(state, seat, decision),
+    robbingKong: { ...rk, responses: newResponses },
+  };
 
   if (newResponses.some(r => r === null)) return newState;
   return resolveRobbingKong(newState);
@@ -298,6 +312,17 @@ function resolveRobbingKong(state: GameState): GameState {
   }
   // Nobody robbed -- the melder draws the kong replacement and continues their turn.
   return { ...state, robbingKong: null, phase: 'CHECK_BONUS' };
+}
+
+// --- False claims -----
+
+export function isBarred(state: GameState, seat: SeatIndex): boolean {
+  return state.falseClaimers?.includes(seat) ?? false;
+}
+
+function noteFalseClaim(state: GameState, seat: SeatIndex, decision: ClaimDecision): GameState {
+  if (decision.type !== 'false' || isBarred(state, seat)) return state;
+  return { ...state, falseClaimers: [...(state.falseClaimers ?? []), seat] };
 }
 
 // --- Claim resolution -----

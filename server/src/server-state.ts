@@ -35,6 +35,7 @@ export interface ServerState {
   knittingEnabled: boolean;
   discardsVisible: boolean;
   payingSystem: PayingSystem;
+  assistedClaims: boolean;
   /** Human seats that have a player connected. Creator is always seat 0. */
   seats: ConnectedSeat[];
   /** Socket id of the creator; only they may send creator_config / creator_deal. */
@@ -57,6 +58,7 @@ export function createServerState(): ServerState {
     knittingEnabled: false,
     discardsVisible: true,
     payingSystem: 'pool',
+    assistedClaims: true,
     seats: [],
     creatorSocketId: null,
     reconnectHandler: null,
@@ -71,6 +73,7 @@ export function resetServerState(state: ServerState): void {
   state.knittingEnabled = false;
   state.discardsVisible = true;
   state.payingSystem    = 'pool';
+  state.assistedClaims  = true;
   state.seats           = [];
   state.creatorSocketId = null;
   state.reconnectHandler = null;

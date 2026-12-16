@@ -59,6 +59,11 @@ export interface GameConfig {
    */
   readonly deadWall?:       boolean;
   /**
+   * Assisted claim mode: the Claim button shows only when a claim is valid.
+   * False lets anyone press it, at the price of a false claim. Absent is true.
+   */
+  readonly assistedClaims?: boolean;
+  /**
    * Todo F -- how points move between players once a hand ends.
    *
    * 'pool'        -- the current behaviour: each player's hand score is added
@@ -197,7 +202,11 @@ export interface HandResult {
  * The type of claim a player may make on a discarded tile.
  * 'pass' means the player declines to claim.
  */
-export type ClaimType = 'win' | 'pung' | 'kong' | 'chow' | 'pass';
+/**
+ * 'false' is a claim the hand could not support, possible only without assisted
+ * claiming: it counts as a pass and bars the player from Mah Jong for the deal.
+ */
+export type ClaimType = 'win' | 'pung' | 'kong' | 'chow' | 'pass' | 'false';
 
 /**
  * A single player's decision during the CLAIM_WINDOW (or ROBBING_KONG) phase.
@@ -206,6 +215,22 @@ export type ClaimType = 'win' | 'pung' | 'kong' | 'chow' | 'pass';
  * tiles from the claimer's concealed hand that, together with the discard,
  * form the chow sequence.
  */
+export interface ReachStage {
+  /** Changes with every window. */
+  readonly id:          number;
+  /** Whose hand it is. */
+  readonly seat:        SeatIndex;
+  /** A tile off the wall, a loose tile after a kong, or none left to take. */
+  readonly source:      'wall' | 'loose' | 'none';
+  readonly stage:       'reaching' | 'frozen' | 'withdrawing';
+  /** How far through the out-and-back it has got, 0 to 1. */
+  readonly progress:    number;
+  /** Time until it is home, from when this was sent. */
+  readonly remainingMs: number;
+  /** Seats that have pressed Claim and are choosing. */
+  readonly choosing:    readonly SeatIndex[];
+}
+
 export interface ClaimDecision {
   readonly type:       ClaimType;
   readonly chowTiles?: readonly [TileId, TileId];
@@ -299,6 +324,10 @@ export interface GameState {
   readonly wallCut?:       WallCut | undefined;
   /** Set while the dice are being thrown and the tiles dealt. */
   readonly opening?:       OpeningStage | undefined;
+  /** Seats that made a false claim this deal and so cannot go Mah Jong. */
+  readonly falseClaimers?: readonly SeatIndex[] | undefined;
+  /** The hand reaching for the next tile; sent only while a claim is possible. */
+  readonly reach?:         ReachStage | undefined;
   /** Number of complete hands played before this one (0-indexed). */
   readonly handNumber:     number;
   /** Set when the hand ends; null while the hand is in progress. */

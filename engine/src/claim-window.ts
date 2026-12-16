@@ -123,6 +123,7 @@ export function validateClaimDecision(
   switch (decision.type) {
 
     case 'pass':
+    case 'false':
       return null;
 
     case 'win':

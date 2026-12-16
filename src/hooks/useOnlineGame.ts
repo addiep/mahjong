@@ -184,6 +184,14 @@ export function useOnlineGame(
     socket?.emit('game_action', { type: 'CLAIM_RESPONSE', decision });
   };
 
+  const handleOnlineClaimIntent = () => {
+    socket?.emit('game_action', { type: 'CLAIM_INTENT' });
+  };
+
+  const handleOnlineClaimCancel = () => {
+    socket?.emit('game_action', { type: 'CLAIM_CANCEL' });
+  };
+
   const handleOnlineSetRevealAll = (enabled: boolean) => {
     setOnlineRevealAll(enabled);
     socket?.emit('set_reveal_all', { revealAll: enabled });
@@ -222,6 +230,8 @@ export function useOnlineGame(
     handleOnlineAddKong,
     handleOnlineConcealedKong,
     handleOnlineClaimResponse,
+    handleOnlineClaimIntent,
+    handleOnlineClaimCancel,
     handleOnlineSetRevealAll,
     handleOnlineHint,
     handleOnlineNewHand,

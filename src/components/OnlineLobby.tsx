@@ -80,6 +80,7 @@ export function OnlineLobby({ onGameStart }: Props) {
   const [knitting, setKnitting] = useState(true);
   const [discardsVisible, setDiscardsVisible] = useState(true);
   const [payingSystem, setPayingSystem] = useState<PayingSystem>('pool');
+  const [assistedClaims, setAssistedClaims] = useState(true);
 
   // Used by the config_ok handler to know the humanCount the creator submitted,
   // avoiding the stale-closure problem with the humanCount state variable.
@@ -225,6 +226,7 @@ export function OnlineLobby({ onGameStart }: Props) {
       knittingEnabled: knitting,
       discardsVisible,
       payingSystem,
+      assistedClaims,
     });
   };
 
@@ -411,6 +413,24 @@ export function OnlineLobby({ onGameStart }: Props) {
                 <span className={styles.hint}>
                   &nbsp;-- hide the discard pool history (only the tile just
                   played is visible, during the claim window)
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div className={styles.section}>
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                checked={assistedClaims}
+                onChange={e => setAssistedClaims(e.target.checked)}
+              />
+              <span>
+                <strong>Assisted claim mode</strong>
+                <span className={styles.hint}>
+                  &nbsp;-- the Claim button shows only when you can claim. Unticked,
+                  it always shows, and a false claim bars you from Mah Jong for
+                  that deal
                 </span>
               </span>
             </label>

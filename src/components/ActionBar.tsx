@@ -1,31 +1,17 @@
 /**
  * Module 2.4 — Action Bar
  *
- * Shown during CLAIM_WINDOW and ROBBING_KONG phases. For pass-and-play,
- * cycles through each seat that hasn't responded yet, showing that player's
- * name and the claim buttons they're legally entitled to use.
+ * The local player's Claim button, live while the hand is out fetching the next
+ * tile (state.reach). Pressing it stops the hand and offers the claims.
  *
- * The auto-advance in App.tsx already passes for any seat with no legal
- * action, so this bar only appears when there's a genuine decision to make.
- *
- * Claim priority displayed left-to-right: Mah Jong > Kong > Pung > Chow > Pass.
- * Multiple Chow options (different sequences) get separate buttons labelled
- * with the three tile values, e.g. "Chow 3-4-5".
- *
- * Priority enforcement: if any seat has already submitted a pung/kong/win
- * claim, chow is suppressed for remaining seats (a pung always beats a chow;
- * no point asking). A win claim always stays available since it beats
- * everything.
- *
- * ROBBING_KONG: the ActionBar is only shown when the pending player can
- * actually win on the robbed tile (canRob check). Non-winning players are
- * auto-passed by the local auto-advance or the online auto-pass useEffect
- * in App.tsx. This also prevents the engine crash that occurred when the
- * server received a 'win' CLAIM_RESPONSE from a player with a non-winning hand.
+ * Assisted claim mode shows Claim only when a claim is valid, and then only the
+ * valid ones. Without it every claim is always offered, and one the hand cannot
+ * support is a false claim (the server decides).
  */
 
+import { useState } from 'react';
 import {
-  canPung, canKong, canChow, isWinningHand, isSuited,
+  canPung, canKong, canChow, isWinningHand, isSuited, isBarred,
   type Tile, type TileId, type SuitedTile,
   type GameState, type SeatIndex, type ClaimDecision,
 } from '@mahjong/engine';
@@ -33,10 +19,11 @@ import styles from './ActionBar.module.css';
 
 interface ActionBarProps {
   state: GameState;
+  /** The seat of the person at this screen. */
+  seat: SeatIndex;
+  onIntent: () => void;
+  onCancel: () => void;
   onClaim: (seat: SeatIndex, decision: ClaimDecision) => void;
-  /** Seats the human may act for. When set, the bar is hidden for any other
-   *  (AI-controlled) pending seat so the human is not prompted on its behalf. */
-  humanSeats?: ReadonlySet<number> | undefined;
 }
 
 /**
@@ -78,114 +65,89 @@ function chowLabel(id1: TileId, id2: TileId, concealed: readonly Tile[], discard
   return vals.join('-');
 }
 
-export function ActionBar({ state, onClaim, humanSeats }: ActionBarProps) {
-  const { phase, claimWindow, robbingKong, players, config, currentSeat, discardPool } = state;
+export function ActionBar({ state, seat, onIntent, onCancel, onClaim }: ActionBarProps) {
+  const { phase, claimWindow, robbingKong, players, config, currentSeat, discardPool, reach } = state;
+  // The window in which Chow was pressed with more than one way to make it.
+  const [chowFor, setChowFor] = useState<number | null>(null);
 
-  // --- CLAIM_WINDOW ---
-  if (phase === 'CLAIM_WINDOW' && claimWindow) {
-    const pendingIdx = claimWindow.responses.findIndex(r => r === null);
-    if (pendingIdx < 0) return null;
-    const pendingSeat = pendingIdx as SeatIndex;
-    if (humanSeats && !humanSeats.has(pendingSeat)) return null;
-    const claimer = players[pendingSeat];
-    const discard = discardPool[discardPool.length - 1];
-    if (!claimer || !discard) return null;
+  const robbing = phase === 'ROBBING_KONG';
+  const responses = robbing ? robbingKong?.responses
+    : phase === 'CLAIM_WINDOW' ? claimWindow?.responses : undefined;
+  const me = players[seat];
+  const tile = robbing ? robbingKong?.tile : discardPool[discardPool.length - 1];
+  const barred = isBarred(state, seat);
 
-    // If any seat already has a higher-priority claim in, suppress chow for
-    // remaining seats (pung/kong beats chow; only a win can still override).
-    const higherClaimIn = claimWindow.responses.some(
-      r => r !== null && (r.type === 'pung' || r.type === 'kong' || r.type === 'win'),
-    );
+  if (!reach || !responses || responses[seat] !== null || !me || !tile) {
+    return barred && phase !== 'HAND_OVER'
+      ? <p className={styles.barred}>False claim: you cannot go Mah Jong this deal.</p>
+      : null;
+  }
 
-    const leftSeat = ((currentSeat + 1) % config.playerCount) as SeatIndex;
-    const canW = isWinningHand([...claimer.concealed, discard], claimer.melds, config);
-    const canK = canKong(claimer.concealed, discard);
-    const canP = canPung(claimer.concealed, discard);
-    const canC = !higherClaimIn && pendingSeat === leftSeat && canChow(claimer.concealed, discard);
-    const chows = canC ? chowOptions(claimer.concealed, discard) : [];
+  const assisted = config.assistedClaims !== false;
+  const nextSeat = (currentSeat + 1) % config.playerCount;
+  // A pung or better already in beats any chow.
+  const higherClaimIn = responses.some(
+    r => r !== null && (r.type === 'pung' || r.type === 'kong' || r.type === 'win'),
+  );
+  const canW = !barred && isWinningHand([...me.concealed, tile], me.melds, config);
+  const canK = !robbing && canKong(me.concealed, tile);
+  const canP = !robbing && canPung(me.concealed, tile);
+  const chows = !robbing && seat === nextSeat && canChow(me.concealed, tile)
+    ? chowOptions(me.concealed, tile) : [];
+  const offerChow = chows.length > 0 && !(assisted && higherClaimIn);
 
-    const respond = (decision: ClaimDecision) => onClaim(pendingSeat, decision);
-
+  const choosing = reach.choosing.includes(seat);
+  if (!choosing) {
+    if (assisted && !(canW || canK || canP || offerChow)) return null;
     return (
-      <div className={styles.bar} role="group" aria-label={`${claimer.name}: claim decision`}>
-        <div className={styles.prompt}>
-          <span className={styles.name}>{claimer.name}</span>
-          <span className={styles.promptText}>— claim?</span>
-        </div>
-        <div className={styles.buttons}>
-          {canW && (
-            <button type="button" className={`${styles.btn} ${styles.win}`}
-              onClick={() => respond({ type: 'win' })}>
-              Mah Jong
-            </button>
-          )}
-          {canK && (
-            <button type="button" className={`${styles.btn} ${styles.kong}`}
-              onClick={() => respond({ type: 'kong' })}>
-              Kong
-            </button>
-          )}
-          {canP && (
-            <button type="button" className={`${styles.btn} ${styles.pung}`}
-              onClick={() => respond({ type: 'pung' })}>
-              Pung
-            </button>
-          )}
-          {chows.map(([id1, id2], i) => (
-            <button key={i} type="button" className={`${styles.btn} ${styles.chow}`}
-              onClick={() => respond({ type: 'chow', chowTiles: [id1, id2] })}>
-              Chow {chowLabel(id1, id2, claimer.concealed, discard)}
-            </button>
-          ))}
-          <button type="button" className={`${styles.btn} ${styles.pass}`}
-            onClick={() => respond({ type: 'pass' })}>
-            Pass
-          </button>
-        </div>
+      <div className={styles.bar}>
+        <button type="button" className={`${styles.btn} ${styles.claim}`} onClick={onIntent}>
+          Claim
+        </button>
+        {barred && <p className={styles.barred}>False claim: no Mah Jong this deal.</p>}
       </div>
     );
   }
 
-  // --- ROBBING_KONG ---
-  if (phase === 'ROBBING_KONG' && robbingKong) {
-    const pendingIdx = robbingKong.responses.findIndex(r => r === null);
-    if (pendingIdx < 0) return null;
-    const pendingSeat = pendingIdx as SeatIndex;
-    if (humanSeats && !humanSeats.has(pendingSeat)) return null;
-    const claimer = players[pendingSeat];
-    if (!claimer) return null;
+  const respond = (decision: ClaimDecision) => { setChowFor(null); onClaim(seat, decision); };
+  const chowButtons = chows.map(([id1, id2]) => (
+    <button key={id1 + id2} type="button" className={`${styles.btn} ${styles.chow}`}
+      onClick={() => respond({ type: 'chow', chowTiles: [id1, id2] })}>
+      Chow {chowLabel(id1, id2, me.concealed, tile)}
+    </button>
+  ));
+  const simple = (show: boolean, type: 'win' | 'kong' | 'pung', label: string) => show && (
+    <button type="button" className={`${styles.btn} ${styles[type]}`}
+      onClick={() => respond({ type })}>
+      {label}
+    </button>
+  );
 
-    // Only show this ActionBar if the player can actually win on the robbed tile.
-    // Non-winning seats are handled by the
-    // online ROBBING_KONG auto-pass useEffect in App.tsx (online mode).
-    // Without this guard, a player who clicks "Mah Jong" with a non-winning hand
-    // causes the engine to throw, crashing the GameRunner and freezing the game.
-    const canRob = isWinningHand(
-      [...claimer.concealed, robbingKong.tile], claimer.melds, config,
-    );
-    if (!canRob) return null;
+  // Without assistance Chow is one plain button, so it gives nothing away.
+  const pressChow = () => {
+    const [first] = chows;
+    if (!first) respond({ type: 'chow' });
+    else if (chows.length === 1) respond({ type: 'chow', chowTiles: first });
+    else setChowFor(reach.id);
+  };
 
-    const respond = (decision: ClaimDecision) => onClaim(pendingSeat, decision);
-
-    return (
-      <div className={styles.bar} role="group" aria-label={`${claimer.name}: rob the kong?`}>
-        <div className={styles.prompt}>
-          <span className={styles.name}>{claimer.name}</span>
-          <span className={styles.promptText}>— rob the kong?</span>
-        </div>
-        <div className={styles.buttons}>
-          <button type="button" className={`${styles.btn} ${styles.win}`}
-            onClick={() => respond({ type: 'win' })}>
-            Mah Jong
+  return (
+    <div className={styles.bar} role="group" aria-label="Choose your claim">
+      <div className={styles.buttons}>
+        {simple(!assisted || canW, 'win', 'Mah Jong')}
+        {!robbing && simple(!assisted || canK, 'kong', 'Kong')}
+        {!robbing && simple(!assisted || canP, 'pung', 'Pung')}
+        {assisted && offerChow && chowButtons}
+        {!assisted && !robbing && (chowFor === reach.id ? chowButtons : (
+          <button type="button" className={`${styles.btn} ${styles.chow}`} onClick={pressChow}>
+            Chow
           </button>
-          <button type="button" className={`${styles.btn} ${styles.pass}`}
-            onClick={() => respond({ type: 'pass' })}>
-            Pass
-          </button>
-        </div>
+        ))}
+        <button type="button" className={`${styles.btn} ${styles.pass}`}
+          onClick={assisted ? onCancel : () => respond({ type: 'false' })}>
+          {assisted ? 'Back' : 'Give up (counts as false)'}
+        </button>
       </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }

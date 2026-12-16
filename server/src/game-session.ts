@@ -42,6 +42,12 @@ import {
   type HandResult,
   GameRunner,
   HeuristicController,
+  ClaimGate,
+  REACH_MS,
+  canPung,
+  canKong,
+  canChow,
+  isBarred,
   buildWall,
   throwDice,
   diceTotal,
@@ -149,6 +155,11 @@ function computeEvents(prev: GameState | null, next: GameState): string[] {
       : newMeld.type === 'pung' ? 'punged'
       : 'chowed';
     out.push(`${player.name} ${verb} the ${tileName(tile)}`);
+  });
+
+  next.falseClaimers?.forEach(seat => {
+    if (prev.falseClaimers?.includes(seat)) return;
+    out.push(`${next.players[seat]?.name} made a false claim and cannot go Mah Jong this deal`);
   });
 
   // Added kong: an existing pung was promoted to an open kong in place, so the
@@ -443,6 +454,41 @@ export function isActionValid(state: GameState, seat: SeatIndex, action: Action)
 }
 
 // ---------------------------------------------------------------------------
+// Claims
+// ---------------------------------------------------------------------------
+
+/** Is there any valid claim for `seat` in the open window? */
+function hasValidClaim(state: GameState, seat: SeatIndex): boolean {
+  const player = state.players[seat];
+  if (!player) return false;
+  const robbing = state.phase === 'ROBBING_KONG';
+  const tile = robbing ? state.robbingKong?.tile : state.discardPool[state.discardPool.length - 1];
+  if (!tile) return false;
+  if (!isBarred(state, seat)
+    && isWinningHand([...player.concealed, tile], player.melds, state.config)) return true;
+  if (robbing) return false;
+  const next = (state.currentSeat + 1) % state.config.playerCount;
+  return canPung(player.concealed, tile) || canKong(player.concealed, tile)
+    || (seat === next && canChow(player.concealed, tile));
+}
+
+/**
+ * A computer player's decision, held back a moment if it is a claim so the
+ * hand does not stop the instant the tile lands.
+ */
+async function aiClaim(
+  ai: HeuristicController, state: GameState, seat: SeatIndex,
+): Promise<ClaimDecision> {
+  let decision = await ai.getClaimDecision(state, seat);
+  if (decision.type === 'win' && isBarred(state, seat)) decision = { type: 'pass' };
+  if (decision.type !== 'pass') {
+    await new Promise(resolve =>
+      setTimeout(resolve, REACH_MS.aiClaim + Math.random() * REACH_MS.aiSpread));
+  }
+  return decision;
+}
+
+// ---------------------------------------------------------------------------
 // FallbackController -- human seat with AI fallback on disconnect (Module 3.4)
 // ---------------------------------------------------------------------------
 
@@ -501,6 +547,8 @@ class FallbackController implements PlayerController {
      * being dispatched (which would end the hand illegally or crash the session).
      */
     private readonly resync: (socket: TypedSocket, state: GameState, seat: SeatIndex) => void = () => {},
+    /** The clock on claim windows, shared with the game runner. */
+    private readonly gate: ClaimGate = new ClaimGate(),
   ) {
     this.ai = new HeuristicController(identity);
   }
@@ -544,16 +592,32 @@ class FallbackController implements PlayerController {
         }
         this.pendingDiscard = null;
         resolve(action);
+      } else if (payload.type === 'CLAIM_INTENT') {
+        // Too late means no freeze; the resync shows the hand already home.
+        if (this.pendingClaim && !this.gate.freeze(this.pendingClaim.seat)) {
+          this.resync(socket, this.pendingClaim.state, this.pendingClaim.seat);
+        }
+      } else if (payload.type === 'CLAIM_CANCEL') {
+        const pending = this.pendingClaim;
+        if (pending && pending.state.config.assistedClaims !== false) this.gate.thaw(pending.seat);
       } else if (payload.type === 'CLAIM_RESPONSE') {
         if (!this.pendingClaim) return;
-        const { resolve, state, seat } = this.pendingClaim;
-        const action: Action = { type: 'CLAIM_RESPONSE', seat, decision: payload.decision };
-        if (!isActionValid(state, seat, action)) {
-          this.resync(socket, state, seat);
-          return;
+        const { state, seat } = this.pendingClaim;
+        let decision = payload.decision;
+        // Without assistance, backing out after pressing Claim is a false claim.
+        if (decision.type === 'pass' && state.config.assistedClaims === false
+          && this.gate.view()?.choosing.includes(seat)) {
+          decision = { type: 'false' };
         }
-        this.pendingClaim = null;
-        resolve(payload.decision);
+        const action: Action = { type: 'CLAIM_RESPONSE', seat, decision };
+        if (!isActionValid(state, seat, action)) {
+          if (state.config.assistedClaims !== false) {
+            this.resync(socket, state, seat);
+            return;
+          }
+          decision = { type: 'false' };
+        }
+        this.answerClaim(decision);
       }
     });
 
@@ -566,6 +630,15 @@ class FallbackController implements PlayerController {
     });
   }
 
+  /** Hand the pending claim its answer and let the clock know. */
+  private answerClaim(decision: ClaimDecision): void {
+    if (!this.pendingClaim) return;
+    const { resolve, seat } = this.pendingClaim;
+    this.pendingClaim = null;
+    resolve(decision);
+    this.gate.answer(seat, decision.type !== 'pass' && decision.type !== 'false');
+  }
+
   /** Resolve any in-flight promise via the AI controller (used on disconnect). */
   private resolveViaAI(): void {
     if (this.pendingDiscard) {
@@ -576,7 +649,8 @@ class FallbackController implements PlayerController {
     if (this.pendingClaim) {
       const { resolve, state, seat } = this.pendingClaim;
       this.pendingClaim = null;
-      void this.ai.getClaimDecision(state, seat).then(resolve);
+      this.gate.answer(seat, false);
+      void aiClaim(this.ai, state, seat).then(resolve);
     }
   }
 
@@ -594,30 +668,22 @@ class FallbackController implements PlayerController {
   }
 
   getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision> {
-    // During ROBBING_KONG, if the player cannot win on the robbed tile, pass
-    // immediately -- there is nothing to decide, and the client's ActionBar
-    // returns null (no buttons shown) when canRob is false.  Without this
-    // shortcut the server would wait forever for a CLAIM_RESPONSE socket event
-    // that the client will never send, freezing the game.
-    // If they CAN win, fall through to wait for the human's click.
-    if (state.phase === 'ROBBING_KONG' && state.robbingKong) {
-      const player = state.players[seat];
-      const tile   = state.robbingKong.tile;
-      if (
-        player && tile &&
-        !isWinningHand([...player.concealed, tile], player.melds, state.config)
-      ) {
-        return Promise.resolve({ type: 'pass' });
-      }
+    // No socket connected: decide via AI.
+    if (!this.socket) return aiClaim(this.ai, state, seat);
+    // With assisted claiming there is no button to press, so nothing to wait
+    // for. Without it everyone is waited for, as long as the hand is out.
+    if (state.config.assistedClaims !== false && !hasValidClaim(state, seat)) {
+      return Promise.resolve({ type: 'pass' });
     }
-
-    // No socket connected: resolve immediately via AI.
-    if (!this.socket) {
-      return this.ai.getClaimDecision(state, seat);
-    }
-    // Connected: wait for the human indefinitely.
     return new Promise(resolve => {
-      this.pendingClaim = { resolve, state, seat };
+      const pending = { resolve, state, seat };
+      this.pendingClaim = pending;
+      // The hand got home before they pressed Claim.
+      void this.gate.wait(seat).then(() => {
+        if (this.pendingClaim !== pending) return;
+        this.pendingClaim = null;
+        resolve({ type: 'pass' });
+      });
     });
   }
 
@@ -659,6 +725,7 @@ export async function startGameSession(
     knittingEnabled: serverState.knittingEnabled,
     discardsVisible: serverState.discardsVisible,
     payingSystem:    serverState.payingSystem,
+    assistedClaims:  serverState.assistedClaims,
   };
 
   // -------------------------------------------------------------------------
@@ -730,7 +797,7 @@ export async function startGameSession(
       revealAllFlags.set(identity, revealAll);
       if (lastKnownState) {
         const seat = currentSeatOfIdentity.get(identity) ?? identity;
-        socket.emit('game_state', filterStateForSeat(lastKnownState, seat, revealAll));
+        socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAll));
         const aims = revealAll ? aiAims(lastKnownState) : null;
         if (aims) socket.emit('game_event', aims);
       }
@@ -742,9 +809,15 @@ export async function startGameSession(
   // `seat` here is always the physical seat GameRunner called the controller
   // with, captured at the pending-decision call site -- already correct
   // regardless of rotation, no translation needed.
+  // The clock on claim windows. Each change is re-sent so screens follow it.
+  const gate = new ClaimGate(() => {
+    if (lastKnownState) broadcastState(lastKnownState);
+  });
+
   const resync = (socket: TypedSocket, state: GameState, seat: SeatIndex): void => {
     const identity = seatAssignment[seat] ?? seat;
-    socket.emit('game_state', filterStateForSeat(state, seat, revealAllFlags.get(identity) ?? false));
+    const latest = withReach(lastKnownState ?? state);
+    socket.emit('game_state', filterStateForSeat(latest, seat, revealAllFlags.get(identity) ?? false));
   };
 
   for (let identity = 0; identity < 4; identity++) {
@@ -753,7 +826,7 @@ export async function startGameSession(
       const raw = io.sockets.sockets.get(humanSeat.socketId);
       if (raw) {
         const socket = raw as unknown as TypedSocket;
-        const ctrl   = new FallbackController(identity as SeatIndex, resync);
+        const ctrl   = new FallbackController(identity as SeatIndex, resync, gate);
         ctrl.attachSocket(socket);
         fallbackControllers.set(identity, ctrl);
         humanSockets.set(identity, socket);
@@ -787,7 +860,7 @@ export async function startGameSession(
     socket.on('request_state', () => {
       if (!lastKnownState) return;
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
-      socket.emit('game_state', filterStateForSeat(lastKnownState, seat, revealAllFlags.get(identity) ?? false));
+      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAllFlags.get(identity) ?? false));
     });
   }
 
@@ -866,6 +939,12 @@ export async function startGameSession(
     }
   }
 
+  /** `state` with the reaching hand as it is right now. */
+  function withReach(state: GameState): GameState {
+    const open = state.phase === 'CLAIM_WINDOW' || state.phase === 'ROBBING_KONG';
+    return { ...state, reach: open ? gate.view() : undefined };
+  }
+
   /** Emit a filtered snapshot to every connected human socket. */
   function broadcastState(state: GameState): void {
     lastKnownState = state;
@@ -876,7 +955,7 @@ export async function startGameSession(
     prevEventState = state;
     for (const [identity, socket] of humanSockets) {
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
-      socket.emit('game_state', filterStateForSeat(state, seat, revealAllFlags.get(identity) ?? false));
+      socket.emit('game_state', filterStateForSeat(withReach(state), seat, revealAllFlags.get(identity) ?? false));
     }
   }
 
@@ -914,7 +993,7 @@ export async function startGameSession(
     // current physical seat for this hand), then send state.
     socket.emit('game_start', { seat, isCreator: identity === 0 });
     if (lastKnownState) {
-      socket.emit('game_state', filterStateForSeat(lastKnownState, seat, revealAllFlags.get(identity) ?? false));
+      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAllFlags.get(identity) ?? false));
       // If they dropped between HAND_OVER and the next deal, the score panel
       // needs the last hand's payload too -- it is not re-derivable from
       // filterStateForSeat alone now that scoring lives only on the server.
@@ -972,7 +1051,10 @@ export async function startGameSession(
           // buildAiControllers.
           const ai = new HeuristicController(seat as SeatIndex);
           aiBySeat.set(seat, ai);
-          controllers[seat] = ai;
+          controllers[seat] = {
+            getDiscardAction: (state, s) => ai.getDiscardAction(state, s),
+            getClaimDecision: (state, s) => aiClaim(ai, state, s),
+          };
         }
       }
       for (const [identity, socket] of humanSockets) {
@@ -994,7 +1076,7 @@ export async function startGameSession(
       prevEventState = null;
       const startState = await runOpening(initialState);
 
-      const runner     = new GameRunner(startState, controllers, broadcastState);
+      const runner     = new GameRunner(startState, controllers, broadcastState, gate);
       const finalState = await runner.run();
 
       // Broadcast the HAND_OVER state (winner's tiles revealed for display).
@@ -1038,6 +1120,7 @@ export async function startGameSession(
   } finally {
     // Always clear the reconnect handler and all per-seat listeners.
     serverState.reconnectHandler = null;
+    gate.close();
     for (const ctrl of fallbackControllers.values()) ctrl.cleanup();
   }
 }

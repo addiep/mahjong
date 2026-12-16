@@ -232,3 +232,11 @@
   .slotLeft, .slotRight { justify-content: center; }
   .scorePanel { position: static; width: auto; }
 }
+
+.claimSlot {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

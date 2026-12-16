@@ -27,6 +27,7 @@
 
 import { GameState, SeatIndex, ClaimDecision } from './game-state.js';
 import { Action, DiscardAction, dispatch } from './turn-engine.js';
+import type { ClaimGate, ReachSubject } from './claim-gate.js';
 
 export interface PlayerController {
   /**
@@ -53,6 +54,8 @@ export class GameRunner {
     initialState:  GameState,
     controllers:   readonly PlayerController[],
     onStateChange: (state: GameState) => void = () => {},
+    /** Times claim windows. Without one (tests, simulator) they close at once. */
+    private readonly gate?: ClaimGate,
   ) {
     if (controllers.length !== initialState.config.playerCount) {
       throw new Error(`GameRunner: expected ${initialState.config.playerCount} controllers, got ${controllers.length}`);
@@ -92,18 +95,42 @@ export class GameRunner {
     const count         = snapshot.config.playerCount;
     const phaseAtStart  = this.state.phase;
     const tasks: Promise<void>[] = [];
+    this.gate?.open(this.reachSubject());
     for (let i = 0; i < count; i++) {
       const seat = i as SeatIndex;
       if (seat === excludeSeat) continue;
       if (alreadyResponded[seat] !== null) continue;
       tasks.push(
-        this.controllers[seat]!.getClaimDecision(snapshot, seat).then(decision => {
+        this.controllers[seat]!.getClaimDecision(snapshot, seat).then(async decision => {
+          if (this.gate && decision.type !== 'pass' && decision.type !== 'false') this.gate.claimed();
+          // The last answer resolves the window, so it waits for the hand.
+          if (this.gate && this.unanswered() === 1) {
+            await this.gate.settle();
+            if (this.stopped) return;
+          }
           if (this.state.phase !== phaseAtStart) return; // window already resolved by another seat
           this.advance({ type: 'CLAIM_RESPONSE', seat, decision });
         }),
       );
     }
     await Promise.all(tasks);
+    this.gate?.close();
+  }
+
+  private unanswered(): number {
+    const window = this.state.phase === 'ROBBING_KONG' ? this.state.robbingKong : this.state.claimWindow;
+    return window?.responses.filter(r => r === null).length ?? 0;
+  }
+
+  /** Whose hand reaches out, and for what. */
+  private reachSubject(): ReachSubject {
+    const { phase, currentSeat, config, wall } = this.state;
+    // A kong is followed by its own maker taking a loose tile.
+    if (phase === 'ROBBING_KONG') return { seat: currentSeat, source: 'loose' };
+    return {
+      seat: ((currentSeat + 1) % config.playerCount) as SeatIndex,
+      source: wall.live.length > 0 ? 'wall' : 'none',
+    };
   }
 
   private async step(): Promise<void> {

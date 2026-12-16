@@ -1,0 +1,62 @@
+/* The reaching hand. Both parts are placed by script at the fingertips. */
+
+.arm, .tile {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* The tile is carried just under the fingers. */
+.tile {
+  z-index: 40;
+  box-sizing: border-box;
+  width: 30px;
+  height: 42px;
+  border-radius: 5px;
+  background: #25856f;
+  border: 1.5px solid #16564a;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.arm {
+  z-index: 41;
+  width: 0;
+  height: 0;
+  filter: drop-shadow(0 8px 7px rgba(0, 0, 0, 0.45));
+}
+
+/* Fingertips sit a little over the near edge of the tile. */
+.hand {
+  position: absolute;
+  left: -116px;
+  top: -38px;
+}
+
+/* Long enough to reach back off any screen. */
+.sleeve {
+  position: absolute;
+  right: 104px;
+  top: -25px;
+  width: 3000px;
+  height: 50px;
+  border-radius: 6px;
+  background: linear-gradient(#34495e, #243447);
+  border-right: 9px solid #e9e4d6;
+}
+
+.note {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 42;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+}

@@ -46,6 +46,7 @@ import { Tile } from './Tile';
 import { PlayerHand } from './PlayerHand';
 import { WallFrame } from './Wall';
 import { ActionBar } from './ActionBar';
+import { HandReach } from './HandReach';
 import { InferencePanel } from './InferencePanel';
 import styles from './Board.module.css';
 
@@ -78,8 +79,8 @@ export interface BoardProps {
   readonly scores?: readonly number[] | undefined;
   /** Module 5.2 opponent-modelling read-out, shown beneath the scoreboard. */
   readonly inference?: TableInference | undefined;
-  /** Seats a human controls; the ActionBar is hidden for AI pending seats. */
-  readonly humanSeats?: ReadonlySet<number> | undefined;
+  readonly onClaimIntent?: (() => void) | undefined;
+  readonly onClaimCancel?: (() => void) | undefined;
   /** The local player presses "Throw dice". */
   readonly onThrowDice?: (() => void) | undefined;
   /** Small-window layout (Todo L8): melds beside the hand, narrower sides. */
@@ -100,7 +101,8 @@ export function Board({
   onConcealedKong,
   concealedKongOptions,
   onClaimResponse,
-  humanSeats,
+  onClaimIntent,
+  onClaimCancel,
   drawnTileId,
   lastEvents,
   scores,
@@ -190,10 +192,16 @@ export function Board({
 
       <div className={styles.slotBottom}>
         {renderSeat('bottom')}
-        {onClaimResponse && !opening && (
-          <ActionBar state={state} onClaim={onClaimResponse} humanSeats={humanSeats} />
+        {onClaimResponse && onClaimIntent && onClaimCancel && localSeat !== undefined && !opening && (
+          // Keeps its height, so the table does not jump as the button comes and goes.
+          <div className={styles.claimSlot}>
+            <ActionBar state={state} seat={localSeat} onClaim={onClaimResponse}
+              onIntent={onClaimIntent} onCancel={onClaimCancel} />
+          </div>
         )}
       </div>
+      <HandReach state={state} positionOf={(seat) =>
+        positions[(seat - base + config.playerCount) % config.playerCount] ?? 'bottom'} />
     </div>
   );
 }
@@ -316,6 +324,7 @@ function SeatPanel({
     <section
       className={`${styles.seat} ${styles[`seat_${position}`]} ${isCurrent ? styles.seatActive : ''}`}
       aria-label={`${player.name}${isCurrent ? ', current turn' : ''}`}
+      data-seat={player.seat}
     >
       <header className={styles.seatHeader}>
         <span className={styles.windBadge}>{WIND_LABEL[player.seatWind][0]}</span>

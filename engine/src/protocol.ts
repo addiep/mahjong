@@ -45,6 +45,10 @@ export type GameActionPayload =
   | { type: 'DECLARE_WIN' }
   | { type: 'DECLARE_ADDED_KONG';     tileId: TileId }
   | { type: 'DECLARE_CONCEALED_KONG'; tileId: TileId }
+  /** Pressed Claim: stop the reaching hand while the choice is made. */
+  | { type: 'CLAIM_INTENT' }
+  /** Backed out of choosing (assisted claim mode only). */
+  | { type: 'CLAIM_CANCEL' }
   | { type: 'CLAIM_RESPONSE';         decision: ClaimDecision };
 
 /**
@@ -208,6 +212,7 @@ export interface ClientToServerEvents {
     knittingEnabled: boolean;
     discardsVisible: boolean;
     payingSystem:    PayingSystem;
+    assistedClaims:  boolean;
   }) => void;
   /** Joiner enters their name. Only valid when server is waiting. */
   joiner_join: (data: { name: string }) => void;

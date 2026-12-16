@@ -9,7 +9,7 @@ import { Board } from './components/Board';
 import { ScorePanel } from './components/ScorePanel';
 import { OnlineLobby } from './components/OnlineLobby';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { inferTable, isWinningHand, type KnitMode, type SeatIndex } from '@mahjong/engine';
+import { inferTable, isWinningHand, isBarred, type KnitMode, type SeatIndex } from '@mahjong/engine';
 import { SEAT_NAMES, getAddKongOptions, getConcealedKongOptions } from './lib/game-helpers';
 import { useEventLog } from './hooks/useEventLog';
 import { useOnlineGame } from './hooks/useOnlineGame';
@@ -68,7 +68,7 @@ export function App() {
   const me = onlineState.players[localSeat];
   const canDeclareWin =
     onlineState.phase === 'DISCARDING' && onlineState.currentSeat === localSeat &&
-    me !== undefined && isWinningHand(me.concealed, me.melds, onlineState.config);
+    me !== undefined && !isBarred(onlineState, localSeat as SeatIndex) && isWinningHand(me.concealed, me.melds, onlineState.config);
 
   // Added kong options: only offered when it's the local player's turn to discard.
   const onlineKongOptions =
@@ -145,7 +145,8 @@ export function App() {
             onConcealedKong={onlineConcealedKongOptions.length > 0 ? online.handleOnlineConcealedKong : undefined}
             concealedKongOptions={onlineConcealedKongOptions.length > 0 ? onlineConcealedKongOptions : undefined}
             onClaimResponse={online.handleOnlineClaimResponse}
-            humanSeats={new Set([localSeat])}
+            onClaimIntent={online.handleOnlineClaimIntent}
+            onClaimCancel={online.handleOnlineClaimCancel}
             drawnTileId={onlineDrawnTileId}
             scores={online.onlineRunningTotals}
             compact={compact}

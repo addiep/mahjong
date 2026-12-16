@@ -1,6 +1,7 @@
 /* Module 2.4 — Action Bar */
 
 .bar {
+  justify-content: center;
   width: 100%;
   max-width: 560px;
   min-height: 44px;
@@ -91,3 +92,14 @@
   border-color: var(--text-dim);
   color: var(--text);
 }
+
+.claim {
+  min-width: 140px;
+  font-size: 16px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #20140a;
+}
+.claim:hover { filter: brightness(1.1); }
+
+.barred { margin: 0; font-size: 13px; color: #ffb74d; }
