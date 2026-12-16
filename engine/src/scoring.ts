@@ -188,8 +188,10 @@ function isMajorTile(t: Tile): boolean {
  */
 function tileLabel(t: Tile): string {
   if (isSuited(t)) return isTerminal(t) ? `${t.suit}, honours` : t.suit;
-  if (isWind(t)) return `${t.wind} wind`;
-  if (isDragon(t)) return `${t.dragon} dragon`;
+  // Which wind or dragon it is doesn't matter for base points, and the
+  // tiles are shown alongside, so the score line just names the family.
+  if (isWind(t)) return 'winds';
+  if (isDragon(t)) return 'dragons';
   return 'bonus';
 }
 
@@ -251,7 +253,7 @@ function scoreNormalReading(hand: FullHand, input: ScoreInput, cfg: ScoringConfi
     }
   }
   const pairPts = pairBasePoints(hand, input, cfg);
-  if (pairPts > 0) { lines.push({ label: `scoring pair of ${tileLabel(hand.pair[0]!)}`, points: pairPts }); base += pairPts; }
+  if (pairPts > 0) { lines.push({ label: `pair of ${tileLabel(hand.pair[0]!)}`, points: pairPts }); base += pairPts; }
 
   // ── Going Mah-Jong bonuses (winner) ──
   const noChows = hand.groups.every(g => g.kind !== 'chow');
@@ -873,7 +875,7 @@ export function scoreExposedMelds(
           (seatWind !== undefined && isWind(tile) && (tile as { wind: Wind }).wind === seatWind) ||
           (prevailingWind !== undefined && isWind(tile) && (tile as { wind: Wind }).wind === prevailingWind)
         ) {
-          scoreLines.push({ label: `scoring pair of ${tileLabel(tile)}`, points: cfg.scoringPair });
+          scoreLines.push({ label: `pair of ${tileLabel(tile)}`, points: cfg.scoringPair });
           base += cfg.scoringPair;
           addConcealedGroup('pair', tileKey(tile));
         }

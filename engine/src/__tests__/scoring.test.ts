@@ -398,7 +398,7 @@ describe('scoreExposedMelds — wind of the round', () => {
   it('concealed pair of the prevailing wind scores the 2-point pair', () => {
     const r = scoreExposedMelds([], [], undefined, 'south' as Wind, [W('east'), W('east')], 'east' as Wind);
     expect(r.basePoints).toBe(2);
-    expect(r.lines.some(l => l.label === 'scoring pair of east wind')).toBe(true);
+    expect(r.lines.some(l => l.label === 'pair of winds')).toBe(true);
   });
 
   it('no round-wind effects when prevailingWind is omitted (backward compatible)', () => {
