@@ -20,6 +20,41 @@ const settled = (p: Promise<void>) => {
 };
 
 describe('ClaimGate', () => {
+  it('waits for the next player to send their own hand', async () => {
+    const g = gate();
+    g.open({ ...subject, byHand: true });
+    void g.wait(1);
+    const done = settled(g.settle());
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(done.done).toBe(false);
+    expect(g.view()).toMatchObject({ stage: 'ready', deal: 'wait', progress: 0 });
+    g.answer(1, false);
+    expect(g.view()).toMatchObject({ stage: 'reaching', deal: 'gone', remainingMs: REACH_MS.min });
+    await vi.advanceTimersByTimeAsync(REACH_MS.min + REACH_MS.grace);
+    expect(done.done).toBe(true);
+  });
+
+  it('keeps a hand not yet sent where it is while someone else chooses', async () => {
+    const g = gate();
+    g.open({ ...subject, byHand: true });
+    void g.wait(1);
+    void g.wait(2);
+    expect(g.freeze(2)).toBe(true);
+    g.answer(1, false);
+    expect(g.view()).toMatchObject({ stage: 'frozen', progress: 0 });
+    g.thaw(2);
+    expect(g.view()).toMatchObject({ stage: 'reaching', remainingMs: REACH_MS.min });
+  });
+
+  it('does not leave another claim hanging on an unsent hand', async () => {
+    const g = gate();
+    g.open({ ...subject, byHand: true });
+    const next = settled(g.wait(1));
+    g.claimed();
+    await vi.advanceTimersByTimeAsync(REACH_MS.min + REACH_MS.grace);
+    expect(next.done).toBe(true);
+  });
+
   it('holds an unclaimed window for the whole reach', async () => {
     const g = gate();
     g.open(subject);
@@ -31,11 +66,11 @@ describe('ClaimGate', () => {
     expect(g.view()).toBeUndefined();
   });
 
-  it('takes three to five seconds', () => {
+  it('takes five to seven seconds', () => {
     const slow = new ClaimGate(() => {}, () => 0.999);
     slow.open(subject);
-    expect(slow.view()!.remainingMs).toBeGreaterThan(4990);
-    expect(slow.view()!.remainingMs).toBeLessThanOrEqual(5000);
+    expect(slow.view()!.remainingMs).toBeGreaterThan(6990);
+    expect(slow.view()!.remainingMs).toBeLessThanOrEqual(7000);
   });
 
   it('stops while someone chooses, and keeps the time left for the others', async () => {
@@ -47,12 +82,12 @@ describe('ClaimGate', () => {
     expect(g.freeze(1)).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(b.done).toBe(false);
-    expect(g.view()).toMatchObject({ stage: 'frozen', remainingMs: 2000, choosing: [1] });
+    expect(g.view()).toMatchObject({ stage: 'frozen', remainingMs: REACH_MS.min - 1000, choosing: [1] });
 
     g.answer(1, true);
-    expect(g.view()).toMatchObject({ stage: 'withdrawing', remainingMs: 2000 });
-    expect(g.view()!.progress).toBeCloseTo(1 / 3);
-    await vi.advanceTimersByTimeAsync(1900);
+    expect(g.view()).toMatchObject({ stage: 'withdrawing', remainingMs: REACH_MS.min - 1000 });
+    expect(g.view()!.progress).toBeCloseTo(1000 / REACH_MS.min);
+    await vi.advanceTimersByTimeAsync(REACH_MS.min - 1100);
     expect(b.done).toBe(false);
     await vi.advanceTimersByTimeAsync(400);
     expect(b.done).toBe(true);
@@ -67,8 +102,8 @@ describe('ClaimGate', () => {
     g.freeze(1);
     await vi.advanceTimersByTimeAsync(5000);
     g.thaw(1);
-    expect(g.view()).toMatchObject({ stage: 'reaching', remainingMs: 1000 });
-    await vi.advanceTimersByTimeAsync(1000 + REACH_MS.grace);
+    expect(g.view()).toMatchObject({ stage: 'reaching', remainingMs: REACH_MS.min - 2000 });
+    await vi.advanceTimersByTimeAsync(REACH_MS.min - 2000 + REACH_MS.grace);
     expect(a.done).toBe(true);
   });
 

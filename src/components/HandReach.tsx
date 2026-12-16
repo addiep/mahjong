@@ -16,6 +16,16 @@ const LEAVE_MS = 350;
 /** How far off the screen it starts. */
 const OFF = 90;
 
+/** The four fingers, then the thumb, as thick rounded strokes. */
+const DIGITS = [
+  { d: 'M-50 -13 L-8 -17', w: 10 },
+  { d: 'M-48 -1 L-2 -3', w: 10 },
+  { d: 'M-50 11 L-8 12', w: 10 },
+  { d: 'M-52 22 L-21 27', w: 8.5 },
+  { d: 'M-68 -13 Q-58 -30 -41 -31', w: 11.5 },
+] as const;
+const PALM = 'M-98 -17 C-82 -18 -70 -22 -52 -20 C-44 -18 -43 22 -52 27 C-68 29 -80 19 -98 17 Z';
+
 const centreOf = (el: Element | null): Point | null => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -48,7 +58,9 @@ export function HandReach({ state, positionOf }: {
   /** Which side of the screen a seat is drawn on. */
   positionOf: (seat: SeatIndex) => Side;
 }) {
-  const reach = state.phase === 'HAND_OVER' ? undefined : state.reach;
+  // Nothing moves while the next player has yet to press Deal.
+  const reach = state.phase === 'HAND_OVER' || state.reach?.stage === 'ready'
+    ? undefined : state.reach;
   const armRef = useRef<HTMLDivElement>(null);
   const tileRef = useRef<HTMLDivElement>(null);
   // What was last drawn, so the hand can leave from there.
@@ -145,13 +157,14 @@ export function HandReach({ state, positionOf }: {
         <div className={styles.sleeve} />
         {/* Fingertips at the origin, pointing along +x. */}
         <svg className={styles.hand} width="112" height="76" viewBox="-104 -38 112 76">
-          <g fill="#e6b48c" stroke="#9c6b4a" strokeWidth="1.5" strokeLinejoin="round">
-            <path d="M-96 -19 C-78 -22 -66 -27 -48 -28 L-30 -27 C-22 -26 -22 -16 -30 -15 L-40 -14
-              L-6 -17 C3 -17 3 -6 -6 -6 L-30 -4 L-2 -4 C8 -4 8 7 -2 7 L-30 7 L-8 8
-              C1 8 1 19 -8 19 L-34 18 L-18 20 C-10 21 -11 30 -20 30 L-50 28
-              C-68 27 -80 20 -96 18 Z" />
-            <path d="M-62 -24 C-48 -36 -30 -38 -16 -33 C-8 -30 -11 -21 -20 -23
-              C-30 -26 -38 -24 -46 -17" />
+          {/* Outlines first, then skin over them, so the hand reads as one
+              shape with four separate fingers and a thumb. */}
+          <g fill="none" strokeLinecap="round">
+            {DIGITS.map(d => <path key={d.d} d={d.d} stroke="#9c6b4a" strokeWidth={d.w + 3} />)}
+          </g>
+          <path d={PALM} fill="#e6b48c" stroke="#9c6b4a" strokeWidth="1.5" strokeLinejoin="round" />
+          <g fill="none" stroke="#e6b48c" strokeLinecap="round">
+            {DIGITS.map(d => <path key={d.d} d={d.d} strokeWidth={d.w} />)}
           </g>
         </svg>
       </div>

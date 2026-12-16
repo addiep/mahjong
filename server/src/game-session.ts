@@ -654,6 +654,11 @@ class FallbackController implements PlayerController {
     }
   }
 
+  /** A connected person presses Deal; an absent one has it done for them. */
+  dealsByHand(): boolean {
+    return this.socket !== null;
+  }
+
   getDiscardAction(state: GameState, seat: SeatIndex): Promise<DiscardAction> {
     // No socket connected: resolve immediately via AI.
     if (!this.socket) {
@@ -671,8 +676,10 @@ class FallbackController implements PlayerController {
     // No socket connected: decide via AI.
     if (!this.socket) return aiClaim(this.ai, state, seat);
     // With assisted claiming there is no button to press, so nothing to wait
-    // for. Without it everyone is waited for, as long as the hand is out.
-    if (state.config.assistedClaims !== false && !hasValidClaim(state, seat)) {
+    // for, unless the hand is theirs to send. Without it everyone is waited
+    // for, as long as the hand is out.
+    if (state.config.assistedClaims !== false && !hasValidClaim(state, seat)
+      && !this.gate.holds(seat)) {
       return Promise.resolve({ type: 'pass' });
     }
     return new Promise(resolve => {
@@ -941,7 +948,8 @@ export async function startGameSession(
 
   /** `state` with the reaching hand as it is right now. */
   function withReach(state: GameState): GameState {
-    const open = state.phase === 'CLAIM_WINDOW' || state.phase === 'ROBBING_KONG';
+    const open = state.phase === 'CLAIM_WINDOW' || state.phase === 'ROBBING_KONG'
+      || state.phase === 'CHECK_BONUS';
     return { ...state, reach: open ? gate.view() : undefined };
   }
 

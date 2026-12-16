@@ -11,11 +11,13 @@ import type { ReachStage, SeatIndex } from './game-state.js';
 
 export const REACH_MS = {
   /** Out and back: at least this... */
-  min:      3000,
+  min:      5000,
   /** ...plus a random add-on of up to this. */
   spread:   2000,
   /** Allowance for a click that was on its way when the hand got home. */
   grace:    250,
+  /** Fetching a loose tile, which nobody can claim. */
+  fetch:    2600,
   /** Shortest empty-handed return, so it can be seen. */
   withdraw: 600,
   /** A computer player's pause before it claims: at least this... */
@@ -28,6 +30,10 @@ export const REACH_MS = {
 export interface ReachSubject {
   readonly seat:   SeatIndex;
   readonly source: ReachStage['source'];
+  /** The hand waits for this seat to send it (their Deal button). */
+  readonly byHand?: boolean;
+  /** A fixed length, in place of the random one. */
+  readonly ms?: number;
 }
 
 export class ClaimGate {
@@ -38,6 +44,8 @@ export class ClaimGate {
   private used = 0;
   private since = 0;
   private claimIn = false;
+  /** Not started: waiting for the seat's own answer. */
+  private held = false;
   private expired = false;
   private readonly choosing = new Set<SeatIndex>();
   private readonly waiting = new Map<SeatIndex, () => void>();
@@ -55,7 +63,8 @@ export class ClaimGate {
     this.close();
     this.subject = subject;
     this.id += 1;
-    this.total = Math.round(REACH_MS.min + this.random() * REACH_MS.spread);
+    this.total = subject.ms ?? Math.round(REACH_MS.min + this.random() * REACH_MS.spread);
+    this.held = subject.byHand === true;
     this.used = 0;
     this.since = Date.now();
     this.claimIn = false;
@@ -63,6 +72,11 @@ export class ClaimGate {
     this.withdrawUntil = 0;
     this.arm();
     this.onChange();
+  }
+
+  /** True while the hand is waiting for `seat` to send it. */
+  holds(seat: SeatIndex): boolean {
+    return this.held && this.subject?.seat === seat;
   }
 
   /** A person who may still claim. Resolves if the hand gets home first. */
@@ -94,7 +108,10 @@ export class ClaimGate {
     // Noted first, while the clock still reads as stopped.
     if (claimed) this.noteClaim();
     const wasChoosing = this.choosing.delete(seat);
-    if (wasChoosing) this.resume();
+    // Their answer is what sends the hand out.
+    const released = this.holds(seat);
+    if (released) this.held = false;
+    if (wasChoosing || released) this.resume();
     this.arm();
     this.onChange();
   }
@@ -129,12 +146,16 @@ export class ClaimGate {
     const frozen = this.choosing.size > 0;
     const used = frozen ? this.used : this.elapsed();
     const progress = Math.min(1, used / this.total);
-    const stage = frozen ? 'frozen' : this.claimIn ? 'withdrawing' : 'reaching';
+    const stage = frozen ? 'frozen' : this.claimIn ? 'withdrawing'
+      : this.held ? 'ready' : 'reaching';
     const remainingMs = stage === 'withdrawing'
       ? Math.max(0, this.withdrawUntil - Date.now())
       : Math.max(0, this.total - used);
+    const { seat, source, byHand } = this.subject;
     return {
-      ...this.subject,
+      seat,
+      source,
+      ...(byHand ? { deal: this.held ? 'wait' as const : 'gone' as const } : {}),
       id: this.id,
       stage,
       // A withdrawing hand starts back from where it was when the claim came.
@@ -155,7 +176,7 @@ export class ClaimGate {
   }
 
   private elapsed(): number {
-    return this.choosing.size > 0 ? this.used : this.used + Date.now() - this.since;
+    return this.choosing.size > 0 || this.held ? this.used : this.used + Date.now() - this.since;
   }
 
   private resume(): void {
@@ -183,6 +204,8 @@ export class ClaimGate {
         this.withdrawUntil = Math.min(this.withdrawUntil, Date.now() + REACH_MS.withdraw);
       }
       ms = this.withdrawUntil - Date.now() + (this.waiting.size === 0 ? 0 : REACH_MS.grace);
+    } else if (this.held) {
+      return;
     } else {
       ms = this.total + REACH_MS.grace - this.elapsed();
     }

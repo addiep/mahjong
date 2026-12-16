@@ -222,7 +222,10 @@ export interface ReachStage {
   readonly seat:        SeatIndex;
   /** A tile off the wall, a loose tile after a kong, or none left to take. */
   readonly source:      'wall' | 'loose' | 'none';
-  readonly stage:       'reaching' | 'frozen' | 'withdrawing';
+  /** 'ready': the next player has yet to press Deal, so nothing moves. */
+  readonly stage:       'ready' | 'reaching' | 'frozen' | 'withdrawing';
+  /** Set when `seat` sends their own hand out: not yet, or gone. */
+  readonly deal?:       'wait' | 'gone';
   /** How far through the out-and-back it has got, 0 to 1. */
   readonly progress:    number;
   /** Time until it is home, from when this was sent. */

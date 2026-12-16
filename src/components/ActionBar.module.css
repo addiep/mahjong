@@ -103,3 +103,13 @@
 .claim:hover { filter: brightness(1.1); }
 
 .barred { margin: 0; font-size: 13px; color: #ffb74d; }
+
+/* Deal: sends your own hand out for the next tile. */
+.deal {
+  min-width: 140px;
+  font-size: 16px;
+  background: #25856f;
+  border-color: #3fae94;
+  color: #fff;
+}
+.deal:hover { filter: brightness(1.1); }

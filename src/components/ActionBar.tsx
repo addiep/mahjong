@@ -2,7 +2,8 @@
  * Module 2.4 — Action Bar
  *
  * The local player's Claim button, live while the hand is out fetching the next
- * tile (state.reach). Pressing it stops the hand and offers the claims.
+ * tile (state.reach). Pressing it stops the hand and offers the claims. When the
+ * next tile is theirs, a Deal button sends the hand out (it answers 'pass').
  *
  * Assisted claim mode shows Claim only when a claim is valid, and then only the
  * valid ones. Without it every claim is always offered, and one the hand cannot
@@ -77,7 +78,9 @@ export function ActionBar({ state, seat, onIntent, onCancel, onClaim }: ActionBa
   const tile = robbing ? robbingKong?.tile : discardPool[discardPool.length - 1];
   const barred = isBarred(state, seat);
 
-  if (!reach || !responses || responses[seat] !== null || !me || !tile) {
+  // Their own hand has set off, so they have let the discard go.
+  const dealt = reach?.deal === 'gone' && reach.seat === seat;
+  if (!reach || !responses || responses[seat] !== null || !me || !tile || dealt) {
     return barred && phase !== 'HAND_OVER'
       ? <p className={styles.barred}>False claim: you cannot go Mah Jong this deal.</p>
       : null;
@@ -98,12 +101,24 @@ export function ActionBar({ state, seat, onIntent, onCancel, onClaim }: ActionBa
 
   const choosing = reach.choosing.includes(seat);
   if (!choosing) {
-    if (assisted && !(canW || canK || canP || offerChow)) return null;
+    const mayDeal = reach.deal === 'wait' && reach.seat === seat;
+    const mayClaim = !assisted || canW || canK || canP || offerChow;
+    if (!mayDeal && !mayClaim) return null;
     return (
       <div className={styles.bar}>
-        <button type="button" className={`${styles.btn} ${styles.claim}`} onClick={onIntent}>
-          Claim
-        </button>
+        <div className={styles.buttons}>
+          {mayDeal && (
+            <button type="button" className={`${styles.btn} ${styles.deal}`}
+              onClick={() => onClaim(seat, { type: 'pass' })}>
+              Deal
+            </button>
+          )}
+          {mayClaim && (
+            <button type="button" className={`${styles.btn} ${styles.claim}`} onClick={onIntent}>
+              Claim
+            </button>
+          )}
+        </div>
         {barred && <p className={styles.barred}>False claim: no Mah Jong this deal.</p>}
       </div>
     );

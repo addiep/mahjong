@@ -27,7 +27,7 @@
 
 import { GameState, SeatIndex, ClaimDecision } from './game-state.js';
 import { Action, DiscardAction, dispatch } from './turn-engine.js';
-import type { ClaimGate, ReachSubject } from './claim-gate.js';
+import { REACH_MS, type ClaimGate, type ReachSubject } from './claim-gate.js';
 
 export interface PlayerController {
   /**
@@ -42,6 +42,12 @@ export interface PlayerController {
    * claimable tile is `state.robbingKong.tile`.
    */
   getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision>;
+
+  /**
+   * True if this seat sends its own hand out for the next tile. Its claim
+   * decision then stays open until it does (answering 'pass') or claims.
+   */
+  dealsByHand?(): boolean;
 }
 
 export class GameRunner {
@@ -49,6 +55,8 @@ export class GameRunner {
   private readonly controllers:   readonly PlayerController[];
   private readonly onStateChange: (state: GameState) => void;
   private stopped = false;
+  /** The hand already fetched the loose tile while a robbed kong was on offer. */
+  private fetched = false;
 
   constructor(
     initialState:  GameState,
@@ -127,10 +135,22 @@ export class GameRunner {
     const { phase, currentSeat, config, wall } = this.state;
     // A kong is followed by its own maker taking a loose tile.
     if (phase === 'ROBBING_KONG') return { seat: currentSeat, source: 'loose' };
+    const seat = ((currentSeat + 1) % config.playerCount) as SeatIndex;
+    const source = wall.live.length > 0 ? 'wall' : 'none';
     return {
-      seat: ((currentSeat + 1) % config.playerCount) as SeatIndex,
-      source: wall.live.length > 0 ? 'wall' : 'none',
+      seat,
+      source,
+      byHand: source === 'wall' && this.controllers[seat]!.dealsByHand?.() === true,
     };
+  }
+
+  /** Shows the hand fetching a loose tile, after a kong, flower or season. */
+  private async fetchLooseTile(): Promise<void> {
+    const { currentSeat, wall } = this.state;
+    if (!this.gate || (wall.dead.length === 0 && wall.live.length === 0)) return;
+    this.gate.open({ seat: currentSeat, source: 'loose', ms: REACH_MS.fetch });
+    await this.gate.settle();
+    this.gate.close();
   }
 
   private async step(): Promise<void> {
@@ -140,6 +160,9 @@ export class GameRunner {
         break;
       }
       case 'CHECK_BONUS': {
+        if (this.fetched) this.fetched = false;
+        else await this.fetchLooseTile();
+        if (this.stopped) break;
         this.advance({ type: 'DRAW_REPLACEMENT' });
         break;
       }
@@ -157,6 +180,7 @@ export class GameRunner {
       case 'ROBBING_KONG': {
         const rk = this.state.robbingKong!;
         await this.gatherClaims(rk.melderSeat, rk.responses);
+        this.fetched = this.gate !== undefined && this.getState().phase === 'CHECK_BONUS';
         break;
       }
       case 'HAND_OVER': {
