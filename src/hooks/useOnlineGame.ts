@@ -195,8 +195,6 @@ export function useOnlineGame(
       return;
     }
     logEvent(buildHintText(onlineState, localSeat as SeatIndex));
-    // The AIs' tiles never reach this browser, so the server says what they're after.
-    socket?.emit('request_ai_aims');
   };
 
   const handleOnlineThrowDice = () => {

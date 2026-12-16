@@ -227,18 +227,13 @@ export interface ClientToServerEvents {
    * default -- it only changes what the toggling client sees, so turning it
    * on spoils hidden information for whoever does it. Meant for reviewing
    * the AI's play while testing solo against AI seats, not for a genuine
-   * multi-human game where hands should stay hidden.
+   * multi-human game where hands should stay hidden. Turning it on also
+   * sends this socket a game_event saying what each AI seat is aiming for.
    */
   set_reveal_all: (data: { revealAll: boolean }) => void;
 
   /** The human whose turn it is to throw the dice has pressed the button. */
   throw_dice: () => void;
-  /**
-   * Hint button: tell me what each AI seat is aiming for. Answered with a
-   * game_event to the asking socket only, and only on that player's turn to
-   * discard.
-   */
-  request_ai_aims: () => void;
   /** Sent once the client is listening, in case it missed the first state. */
   request_state: () => void;
 

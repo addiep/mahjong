@@ -704,6 +704,22 @@ export async function startGameSession(
   // toggling identity's own broadcasts only -- see filterStateForSeat.
   const revealAllFlags = new Map<number, boolean>();
 
+  // This hand's AI controllers by physical seat, so "reveal all hands" can
+  // also say what each one is aiming for.
+  let aiBySeat = new Map<number, HeuristicController>();
+
+  /** One line naming each AI seat's current aim, or null if there is none. */
+  function aiAims(state: GameState): string | null {
+    const aims = [...aiBySeat].map(([seat, ai]) => {
+      const plan = ai.peekPlan(state);
+      const aim  = plan.special ? plan.special.name
+        : plan.mode === 'dirty' ? 'mixed hand'
+        : `${plan.targetSuit}`;
+      return `${state.players[seat]?.name}: ${aim}`;
+    });
+    return aims.length > 0 ? `Aiming for -- ${aims.join('; ')}.` : null;
+  }
+
   // Attaches (or re-attaches, on reconnect) the set_reveal_all listener for
   // one human identity's socket, and immediately re-sends that socket's
   // current view so the toggle takes effect without waiting for the next
@@ -715,6 +731,8 @@ export async function startGameSession(
       if (lastKnownState) {
         const seat = currentSeatOfIdentity.get(identity) ?? identity;
         socket.emit('game_state', filterStateForSeat(lastKnownState, seat, revealAll));
+        const aims = revealAll ? aiAims(lastKnownState) : null;
+        if (aims) socket.emit('game_event', aims);
       }
     });
   }
@@ -741,35 +759,12 @@ export async function startGameSession(
         humanSockets.set(identity, socket);
         attachRevealAllListener(socket, identity);
         attachOpeningListeners(socket, identity);
-        attachAiAimsListener(socket, identity);
         continue;
       }
     }
     // No connected human at this identity -- always AI. (Positional AI
     // controllers are built fresh per hand in the loop below, at whatever
     // physical seat this identity currently occupies.)
-  }
-
-  // This hand's AI controllers by physical seat, for the Hint button.
-  let aiBySeat = new Map<number, HeuristicController>();
-
-  // Hint button: reveal what each AI seat is aiming for, to the asker only.
-  // Re-attached on reconnect, like the listeners above.
-  function attachAiAimsListener(socket: TypedSocket, identity: number): void {
-    socket.removeAllListeners('request_ai_aims');
-    socket.on('request_ai_aims', () => {
-      const state = lastKnownState;
-      const seat  = currentSeatOfIdentity.get(identity) ?? identity;
-      if (!state || state.phase !== 'DISCARDING' || state.currentSeat !== seat) return;
-      const aims = [...aiBySeat].map(([aiSeat, ai]) => {
-        const plan = ai.peekPlan(state);
-        const aim  = plan.special ? plan.special.name
-          : plan.mode === 'dirty' ? 'mixed hand'
-          : `${plan.targetSuit}`;
-        return `${state.players[aiSeat]?.name}: ${aim}`;
-      });
-      if (aims.length > 0) socket.emit('game_event', `Aiming for -- ${aims.join('; ')}.`);
-    });
   }
 
   // --- The opening of each hand: dice, wall break and deal -----
@@ -908,7 +903,6 @@ export async function startGameSession(
     ctrl.updateSeat(seat);
     attachRevealAllListener(socket, identity);
     attachOpeningListeners(socket, identity);
-    attachAiAimsListener(socket, identity);
 
     // If this is the creator, update the tracked socket ID so the between-hand
     // new_hand listener finds the right socket.
