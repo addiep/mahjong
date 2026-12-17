@@ -57,11 +57,14 @@
   transform: translateY(-6px);
 }
 
-/* A loose tile, lifted from the break and set on top of the wall. */
+/* A loose tile, sitting on top of the two-high wall: same face as the top
+   layer, lifted a full tile's depth higher, with a shadow cast down onto the
+   stack beneath so it reads as resting on it. */
 .backLoose {
-  background: #2f9b82;
-  border: 1.5px solid #e0b64a;
+  background: #25856f;
+  border: 1.5px solid #16564a;
   transform: translateY(-24px);
+  box-shadow: 0 5px 5px -1px rgba(0, 0, 0, 0.5);
 }
 
 /* The stacks counted off by the second throw. */

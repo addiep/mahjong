@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  DEAL_STEPS, OPENING_MS, breakStack, dealtTo, looseStacks, ordinalStack, type GameState,
+  DEAL_STEPS, OPENING_MS, breakStack, dealtTo, looseStacks, looseTileStack, ordinalStack, type GameState,
 } from '@mahjong/engine';
 import { flyTile } from '../lib/flight';
 
@@ -66,8 +66,8 @@ export function useDealProgress(state: GameState): DealProgress | null {
         const done = ++flower;
         const slot = player.concealed.length - count + i;
         at(dealtEnd + (done - 1) * OPENING_MS.flower, () => {
-          // The first two replacements are the loose tiles, then the far end.
-          const ring = looseStacks(cut)[done - 1] ?? looseStacks(cut)[1];
+          // Each replacement is whichever loose tile is next up on the wall.
+          const ring = looseTileStack(cut, done - 1);
           flyTile(stackEl(ring), slotEl(player.seat, slot));
         });
         at(dealtEnd + (done - 1) * OPENING_MS.flower + OPENING_MS.flight,

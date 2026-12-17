@@ -93,6 +93,16 @@ export function looseStacks(cut: WallCut): readonly [number, number] {
   return [(b - 3 + RING_STACKS) % RING_STACKS, (b - 1 + RING_STACKS) % RING_STACKS];
 }
 
+/**
+ * The stack the j-th loose tile (0 is the next one used) sits on. The first two
+ * are the lifted break tiles; after that each is taken off the far end of the
+ * wall and set on top, a stack further in than the far end has yet reached.
+ */
+export function looseTileStack(cut: WallCut, j: number): number {
+  if (j < 2) return looseStacks(cut)[j]!;
+  return ((breakStack(cut) - 2 - j) % RING_STACKS + RING_STACKS) % RING_STACKS;
+}
+
 // --- The deal -----
 
 /** A tile's place counting from the break: 0 is the top of the first stack. */
@@ -180,16 +190,25 @@ export function wallView({
     front = TOTAL_TILES - (remaining ?? TOTAL_TILES) - replacements;
   }
 
-  // Far end first: where the two ends meet, the front takes what is left.
+  // Tiles still in the wall, loose ones included.
+  const dealt = dealSteps !== undefined
+    ? DEAL_STEPS.slice(0, dealSteps).reduce((n, s) => n + s.tiles.length, 0) : 0;
+  const left = Math.max(0, remaining ?? TOTAL_TILES - dealt - replacements);
+  // Two loose tiles are always up on the wall: the next two to be used.
+  const looseNow = [replacements, replacements + 1].filter(j => j - replacements < left);
+
+  // Far end first: where the two ends meet, the front takes what is left. Each
+  // loose tile after the first two has come off the far end to sit on the wall.
   const farEnd = new Set<Ordinal>();
-  for (let i = 0; i < replacements - 2; i++) farEnd.add(farEndOrdinal(i));
+  for (let k = 0; k < replacements; k++) {
+    // Used already, or lifted up as one of the two loose tiles now showing.
+    if (k + 2 < replacements || looseNow.includes(k + 2)) farEnd.add(farEndOrdinal(k));
+  }
   farEnd.forEach(take);
-  for (let i = 0, left = front; left > 0 && i < RING_TILES; i++) {
-    if (!farEnd.has(i)) { take(i); left--; }
+  for (let i = 0, n = front; n > 0 && i < RING_TILES; i++) {
+    if (!farEnd.has(i)) { take(i); n--; }
   }
 
-  // Loose tiles go to replacements first; a wall run right down takes them too.
-  const gone = replacements + Math.max(0, front - RING_TILES);
-  looseStacks(cut).forEach((ring, i) => { if (i >= gone) stacks[ring]!.loose = true; });
+  looseNow.forEach(j => { stacks[looseTileStack(cut, j)]!.loose = true; });
   return stacks;
 }

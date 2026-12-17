@@ -62,6 +62,28 @@ describe('wall view', () => {
   });
 });
 
+describe('loose tiles', () => {
+  it('keeps two loose tiles up on separate stacks all through play', () => {
+    for (const cut of cuts) {
+      for (let replacements = 0; replacements <= 30; replacements++) {
+        const view = wallView({ cut, remaining: 91 - replacements, replacements });
+        const loose = view.flatMap((s, i) => (s.loose ? [i] : []));
+        expect(loose).toHaveLength(2);
+        // The one about to be used is on a stack that still stands.
+        expect(view[loose[0]!]!.top || view[loose[0]!]!.bottom).toBe(true);
+      }
+    }
+  });
+
+  it('puts the next loose tile up as one is used', () => {
+    const cut = cuts[5]!;
+    const before = wallView({ cut, remaining: 91, replacements: 0 });
+    const after = wallView({ cut, remaining: 90, replacements: 1 });
+    expect(after.filter(s => s.loose)).toHaveLength(2);
+    expect(before.findIndex((s, i) => s.loose && !after[i]!.loose)).toBe(looseStacks(cut)[0]);
+  });
+});
+
 describe('replacement count', () => {
   it('matches the bonus tiles set aside in the opening hands', () => {
     for (let i = 0; i < 50; i++) {
