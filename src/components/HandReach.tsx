@@ -8,8 +8,8 @@ import { useEffect, useRef } from 'react';
 import { wallView, type GameState, type ReachStage, type SeatIndex } from '@mahjong/engine';
 import styles from './HandReach.module.css';
 
-type Side = 'bottom' | 'right' | 'top' | 'left';
-type Point = { readonly x: number; readonly y: number };
+export type Side = 'bottom' | 'right' | 'top' | 'left';
+export type Point = { readonly x: number; readonly y: number };
 
 /** How long the hand takes to leave once the tile is in the rack. */
 const LEAVE_MS = 350;
@@ -26,16 +26,16 @@ const DIGITS = [
 ] as const;
 const PALM = 'M-98 -17 C-82 -18 -70 -22 -52 -20 C-44 -18 -43 22 -52 27 C-68 29 -80 19 -98 17 Z';
 
-const centreOf = (el: Element | null): Point | null => {
+export const centreOf = (el: Element | null): Point | null => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 };
 
-const mix = (a: Point, b: Point, f: number): Point =>
+export const mix = (a: Point, b: Point, f: number): Point =>
   ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
 
-const ease = (f: number) => (f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2);
+export const ease = (f: number) => (f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2);
 
 /** The wall stack the next tile comes off. */
 function sourceStack(state: GameState, source: ReachStage['source']): number | null {
@@ -51,6 +51,28 @@ function sourceStack(state: GameState, source: ReachStage['source']): number | n
   const changed = before.findIndex((s, i) => (loose && s.loose && !after[i]!.loose)
     || (!loose && (s.top !== after[i]!.top || s.bottom !== after[i]!.bottom)));
   return changed < 0 ? null : changed;
+}
+
+
+/** The sleeve and hand, fingertips at the origin pointing along +x. */
+export function HandShape() {
+  return (
+    <>
+        <div className={styles.sleeve} />
+        {/* Fingertips at the origin, pointing along +x. */}
+        <svg className={styles.hand} width="112" height="76" viewBox="-104 -38 112 76">
+          {/* Outlines first, then skin over them, so the hand reads as one
+              shape with four separate fingers and a thumb. */}
+          <g fill="none" strokeLinecap="round">
+            {DIGITS.map(d => <path key={d.d} d={d.d} stroke="#9c6b4a" strokeWidth={d.w + 3} />)}
+          </g>
+          <path d={PALM} fill="#e6b48c" stroke="#9c6b4a" strokeWidth="1.5" strokeLinejoin="round" />
+          <g fill="none" stroke="#e6b48c" strokeLinecap="round">
+            {DIGITS.map(d => <path key={d.d} d={d.d} strokeWidth={d.w} />)}
+          </g>
+        </svg>
+    </>
+  );
 }
 
 export function HandReach({ state, positionOf }: {
@@ -154,19 +176,7 @@ export function HandReach({ state, positionOf }: {
     <>
       <div ref={tileRef} className={styles.tile} aria-hidden="true" />
       <div ref={armRef} className={styles.arm} aria-hidden="true">
-        <div className={styles.sleeve} />
-        {/* Fingertips at the origin, pointing along +x. */}
-        <svg className={styles.hand} width="112" height="76" viewBox="-104 -38 112 76">
-          {/* Outlines first, then skin over them, so the hand reads as one
-              shape with four separate fingers and a thumb. */}
-          <g fill="none" strokeLinecap="round">
-            {DIGITS.map(d => <path key={d.d} d={d.d} stroke="#9c6b4a" strokeWidth={d.w + 3} />)}
-          </g>
-          <path d={PALM} fill="#e6b48c" stroke="#9c6b4a" strokeWidth="1.5" strokeLinejoin="round" />
-          <g fill="none" stroke="#e6b48c" strokeLinecap="round">
-            {DIGITS.map(d => <path key={d.d} d={d.d} strokeWidth={d.w} />)}
-          </g>
-        </svg>
+        <HandShape />
       </div>
       {claimers.length > 0 && (
         <p className={styles.note} role="status">{claimers.join(' and ')}: claim!</p>

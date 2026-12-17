@@ -47,6 +47,8 @@ import { PlayerHand } from './PlayerHand';
 import { WallFrame } from './Wall';
 import { ActionBar } from './ActionBar';
 import { HandReach } from './HandReach';
+import { TripHands } from './TripHands';
+import { useClaimHand } from '../hooks/useClaimHand';
 import { InferencePanel } from './InferencePanel';
 import styles from './Board.module.css';
 
@@ -115,8 +117,11 @@ export function Board({
   const { players, config, currentSeat, phase } = state;
   const base = localSeat ?? currentSeat;
   const opening = state.opening;
-  const deal = useDealProgress(state);
   const positions = seatPositions(config.playerCount);
+  const positionOf = (seat: number): SeatPosition =>
+    positions[(seat - base + config.playerCount) % config.playerCount] ?? 'bottom';
+  const deal = useDealProgress(state, positionOf);
+  useClaimHand(state, positionOf);
 
   const seatByPosition = new Map<SeatPosition, PlayerState>();
   for (const player of players) {
@@ -200,8 +205,8 @@ export function Board({
           </div>
         )}
       </div>
-      <HandReach state={state} positionOf={(seat) =>
-        positions[(seat - base + config.playerCount) % config.playerCount] ?? 'bottom'} />
+      <HandReach state={state} positionOf={positionOf} />
+      <TripHands />
     </div>
   );
 }
@@ -343,14 +348,15 @@ function SeatPanel({
 function MeldGroup({ meld, size }: { meld: DeclaredMeld; size: number }) {
   const concealed = meld.type === 'concealed_kong';
   return (
-    <div className={styles.meld} title={meld.type.replace('_', ' ')}>
+    <div className={styles.meld} title={meld.type.replace('_', ' ')} data-meld>
       {meld.tiles.map((tile, i) => (
-        <Tile
-          key={tile.id}
-          tile={tile}
-          size={size}
-          faceDown={concealed && (i === 0 || i === meld.tiles.length - 1)}
-        />
+        <span key={tile.id} data-meld-tile={tile.id} style={{ display: 'flex' }}>
+          <Tile
+            tile={tile}
+            size={size}
+            faceDown={concealed && (i === 0 || i === meld.tiles.length - 1)}
+          />
+        </span>
       ))}
     </div>
   );
@@ -491,7 +497,7 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
         )}
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
-            <div key={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, w, h)}>
+            <div key={tile.id} data-discard={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, w, h)}>
               <Tile
                 tile={tile}
                 size={Math.round(DISCARD_TILE * grid.scale)}

@@ -52,7 +52,7 @@ export const OPENING_MS = {
   dealStep:  300,
   /** One tile in the air. */
   flight:    280,
-  flower:    550,
+  flower:    1200,
   settle:    600,
 } as const;
 

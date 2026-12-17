@@ -10,6 +10,8 @@ import {
   DEAL_STEPS, OPENING_MS, breakStack, dealtTo, looseStacks, looseTileStack, ordinalStack, type GameState,
 } from '@mahjong/engine';
 import { flyTile } from '../lib/flight';
+import { centreOf, type Side } from '../components/HandReach';
+import { playTrip } from '../lib/handTrip';
 
 export interface DealProgress {
   /** The loose tiles have been lifted out, leaving the break. */
@@ -28,7 +30,10 @@ const stackEl = (ring: number) => document.querySelector(`[data-ring="${ring}"]`
 const slotEl = (seat: number, i: number) => document.querySelector(`[data-slot="${seat}-${i}"]`);
 
 /** Null unless the deal is being shown. */
-export function useDealProgress(state: GameState): DealProgress | null {
+export function useDealProgress(
+  state: GameState,
+  positionOf: (seat: number) => Side,
+): DealProgress | null {
   const dealing = state.opening?.stage === 'deal';
   const [progress, setProgress] = useState<DealProgress>(START);
 
@@ -65,13 +70,23 @@ export function useDealProgress(state: GameState): DealProgress | null {
       for (let i = 0; i < count; i++) {
         const done = ++flower;
         const slot = player.concealed.length - count + i;
+        // Each player's hand goes out to the wall for the loose tile and brings it home.
         at(dealtEnd + (done - 1) * OPENING_MS.flower, () => {
           // Each replacement is whichever loose tile is next up on the wall.
           const ring = looseTileStack(cut, done - 1);
-          flyTile(stackEl(ring), slotEl(player.seat, slot));
+          const loose = () => stackEl(ring)?.lastElementChild as HTMLElement | null | undefined;
+          playTrip({
+            seat: player.seat,
+            side: positionOf(player.seat),
+            pickup: () => centreOf(loose() ?? stackEl(ring)),
+            drop: () => centreOf(slotEl(player.seat, slot)),
+            carry: 'back',
+            // The loose tile leaves the wall as the hand takes it, and the
+            // flower goes aside and the new tile shows as it is put down.
+            onGrab: () => { const t = loose(); if (t) t.style.visibility = 'hidden'; },
+            onDrop: () => setProgress(p => ({ ...p, flowers: done })),
+          });
         });
-        at(dealtEnd + (done - 1) * OPENING_MS.flower + OPENING_MS.flight,
-          () => setProgress(p => ({ ...p, flowers: done })));
       }
     });
 
