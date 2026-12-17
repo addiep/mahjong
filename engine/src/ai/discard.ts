@@ -109,6 +109,11 @@ export function keepValue(tile: Tile, plan: HandPlan, concealed: readonly Tile[]
 
   if (isWind(tile)) {
     if (c >= 3) return K.honourTriplet;
+    const TW = activeTuning();
+    if (plan.roundWind && tile.wind === plan.roundWind && tile.wind !== plan.seatWind) {
+      if (c >= 2 && TW.roundWindPair !== undefined) return TW.roundWindPair;
+      if (c === 1 && TW.roundWindLone !== undefined) return TW.roundWindLone;
+    }
     if (tile.wind === plan.seatWind) return c >= 2 ? K.ownWindPair : K.ownWind;
     // Guest (non-seat) wind: ordering depends on whether we are cleaning a suit.
     if (plan.mode === 'dirty') return c >= 2 ? K.guestWindDirtyPair : K.guestWindDirty;
@@ -283,7 +288,8 @@ export function defensivePenalty(
     if (danger > worst) worst = danger;
   }
 
-  return worst * globalScale * T.dangerScale;
+  const scale = state.players[seat]!.seatWind === 'east' && T.eastDangerScale !== undefined ? T.eastDangerScale : T.dangerScale;
+  return worst * globalScale * scale;
 }
 
 /** Keep-value bonus for a lone dragon whose other copies are already visible (tuning.dragonSeenBonus). */

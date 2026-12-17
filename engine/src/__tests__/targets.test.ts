@@ -28,6 +28,7 @@ import {
 import { assessHand, chooseSpecialTarget, nudgeSpecialTarget } from '../ai/assessment.js';
 import { adviseSeat } from '../ai/heuristic-controller.js';
 import { keepValue, chooseDiscardTile } from '../ai/discard.js';
+import { makeTuning, withTuning } from '../ai/tuning.js';
 import { chooseClaimDecision } from '../ai/claims.js';
 
 // --- fixtures (mirrors ai.test.ts) -----
@@ -297,10 +298,14 @@ describe('scanTargets ranking', () => {
   });
 });
 
+// These tests exercise the commit policy on hands where several limit hands are one tile away, so they run
+// with the guessed odds table: the measured table (2026-12-17) ranks near-identical targets by tiny samples.
+const guessedOdds = <T>(fn: () => T): T => withTuning(makeTuning({ oddsLookup: undefined }), fn);
+
 // --- commit policy -----
 
 describe('chooseSpecialTarget / assessHand commit policy', () => {
-  it('commits to a one-away limit hand', () => {
+  it('commits to a one-away limit hand', () => guessedOdds(() => {
     // Sparrow's Sanctuary one tile away (3x 1-Bam): EV = 0.45 x 1000 >> threshold.
     const tiles = [bam(1), bam(1, 1), bam(1, 2),
       ...pr(bam, 2), ...pr(bam, 3), ...pr(bam, 4), ...pr(bam, 6), ...pr(bam, 8), chr(5)];
@@ -310,7 +315,7 @@ describe('chooseSpecialTarget / assessHand commit policy', () => {
     expect(special!.name).toBe("Sparrow's Sanctuary");
     expect(special!.concealedOnly).toBe(true);
     expect(assessHand(st, 0, 'clean', 0).special?.name).toBe("Sparrow's Sanctuary");
-  });
+  }));
 
   it('does not commit on an ordinary hand', () => {
     const tiles = [bam(1), bam(2), bam(3), bam(5), bam(6), chr(2), chr(2, 1), chr(7),
@@ -380,7 +385,7 @@ describe('special plan drives discards and claims', () => {
   const sparrowTiles = [bam(1), bam(1, 1), bam(1, 2),
     ...pr(bam, 2), ...pr(bam, 3), ...pr(bam, 4), ...pr(bam, 6), ...pr(bam, 8), chr(5)];
 
-  it('discards the offender, keeps every target tile', () => {
+  it('discards the offender, keeps every target tile', () => guessedOdds(() => {
     const st = makeState([player(0, sparrowTiles), player(1, []), player(2, []), player(3, [])]);
     const plan = assessHand(st, 0, 'clean', 0);
     expect(plan.special?.name).toBe("Sparrow's Sanctuary");
@@ -390,9 +395,9 @@ describe('special plan drives discards and claims', () => {
     for (const t of sparrowTiles.filter(t => t.id !== chr(5).id)) {
       expect(keepValue(t, plan, sparrowTiles)).toBeGreaterThan(offenderValue);
     }
-  });
+  }));
 
-  it('a spare copy of a needed kind is shed after junk but before target tiles', () => {
+  it('a spare copy of a needed kind is shed after junk but before target tiles', () => guessedOdds(() => {
     // Third copy of 2-Bam: need only 2.
     const tiles = [bam(1), bam(1, 1), bam(1, 2), bam(1, 3),
       ...pr(bam, 2), bam(2, 2), ...pr(bam, 3), ...pr(bam, 4), ...pr(bam, 6), bam(8)];
@@ -403,7 +408,7 @@ describe('special plan drives discards and claims', () => {
     const needed = keepValue(bam(6), plan, tiles);
     expect(spare).toBeLessThan(needed);
     expect(chooseDiscardTile(st, 0, plan)).toBe(bam(2).id); // some copy of the spare kind
-  });
+  }));
 
   it('a concealed-only target never claims a discard', () => {
     const st = makeState(

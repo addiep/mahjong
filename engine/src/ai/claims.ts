@@ -56,7 +56,7 @@ function tileOnOffer(state: GameState): Tile | null {
 /** Would this tile, as a pung/chow target, advance the plan? */
 function fitsForMeld(tile: Tile, plan: HandPlan): boolean {
   if (isDragon(tile)) return true;
-  if (isWind(tile))   return tile.wind === plan.seatWind;
+  if (isWind(tile))   return tile.wind === plan.seatWind || (activeTuning().roundWindClaim === true && tile.wind === plan.roundWind);
   if (isSuited(tile)) {
     if (plan.mode === 'dirty') return true;
     return (tile as SuitedTile).suit === plan.targetSuit;
@@ -85,7 +85,7 @@ function fitsForMeld(tile: Tile, plan: HandPlan): boolean {
 function preferKong(state: GameState, discard: Tile): boolean {
   if (!isSuited(discard)) return true;
   const turnsLeft = Math.floor(state.wall.live.length / state.config.playerCount);
-  return turnsLeft >= activeTuning().earlyGameTurns;
+  return turnsLeft >= (activeTuning().kongLateTurns ?? activeTuning().earlyGameTurns);
 }
 
 /** Copies of a tile's kind already visible to everyone (discards + all exposed melds). */
@@ -206,6 +206,9 @@ export function chooseClaimDecision(state: GameState, seat: SeatIndex, plan: Han
   //    when a kong is actually available; see preferKong).
   if (fitsForMeld(discard, plan)) {
     if (canKong(concealed, discard)) {
+      const km = activeTuning().kongClaim ?? 'standard';
+      if (km === 'never')  return { type: 'pung' };
+      if (km === 'always') return { type: 'kong' };
       return { type: preferKong(state, discard) ? 'kong' : 'pung' };
     }
     if (canPung(concealed, discard)) {

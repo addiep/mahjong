@@ -163,19 +163,19 @@ describe('limit cap', () => {
 
 // ─── Special / limit hands ───────────────────────────────────────
 describe('special & limit hands', () => {
-  it('All Pairs Honours scores 500', () => {
+  it('All Pairs Honours scores 1000', () => {
     const concealed = [...pr(B, 1), ...pr(B, 9), ...pr(C, 1), ...pr(C, 9), ...pr(O, 1), ...Wp('east'), ...Dp('red')];
     const r = score({ concealed, winningTile: concealed[0]! });
     expect(r.specialHand).toBe('All Pairs Honours');
-    expect(r.total).toBe(500);
+    expect(r.total).toBe(1000);
     expect(r.isLimitHand).toBe(true);
   });
 
-  it('seven honour pairs are now All Pairs Honours (half-limit), not a limit hand', () => {
+  it('seven honour pairs are All Pairs Honours (1000, since 2026-12-17)', () => {
     const concealed = [...Wp('east'), ...Wp('south'), ...Wp('west'), ...Wp('north'), ...Dp('red'), ...Dp('green'), ...Dp('white')];
     const r = score({ concealed, winningTile: concealed[0]! });
     expect(r.specialHand).toBe('All Pairs Honours');
-    expect(r.total).toBe(500);
+    expect(r.total).toBe(1000);
   });
 
   it('Heavenly Twins (seven pairs, one suit) scores the limit', () => {
@@ -192,29 +192,29 @@ describe('special & limit hands', () => {
     expect(r.total).toBe(500);
   });
 
-  it('Wriggly Snake (doubled suited tile) scores the limit', () => {
+  it('Wriggly Snake (doubled suited tile) scores 500', () => {
     const concealed = [B(1), B(2), B(3), B(4), B(5), B(5), B(6), B(7), B(8), B(9),
       W('east'), W('south'), W('west'), W('north')];
     const r = score({ concealed, winningTile: concealed[0]! });
     expect(r.specialHand).toBe('Wriggly Snake');
-    expect(r.total).toBe(1000);
+    expect(r.total).toBe(500);
   });
 
-  it('Wriggly Snake with a doubled WIND scores the limit', () => {
+  it('Wriggly Snake with a doubled WIND scores 500', () => {
     // exact 1-9 run + four winds with East doubled (14 tiles).
     const concealed = [B(1), B(2), B(3), B(4), B(5), B(6), B(7), B(8), B(9),
       W('east'), W('east'), W('south'), W('west'), W('north')];
     const r = score({ concealed, winningTile: concealed[0]! });
     expect(r.specialHand).toBe('Wriggly Snake');
-    expect(r.total).toBe(1000);
+    expect(r.total).toBe(500);
   });
 
-  it('Unique Wonder scores the double limit (2000)', () => {
+  it('Unique Wonder scores 1000 (was the double limit, 2000, until 2026-12-17)', () => {
     const concealed = [B(1), B(9), C(1), C(9), O(1), O(9), W('east'), W('south'), W('west'),
       W('north'), D('red'), D('green'), D('white'), B(1)];
     const r = score({ concealed, winningTile: concealed[0]! });
     expect(r.specialHand).toBe('Unique Wonder');
-    expect(r.total).toBe(2000);
+    expect(r.total).toBe(1000);
   });
 
   it('Gates of Heaven (Nine Chances) is reported and scores the limit', () => {
@@ -283,12 +283,14 @@ describe('rule-change special hands', () => {
     expect(r.specialHand).toBeNull();
   });
 
-  it('Buried Treasure: fully-concealed clean single-suit hand WITH a chow', () => {
+  it('Buried Treasure (500, a floor): concealed clean single-suit hand WITH a chow pays its ordinary score when higher', () => {
     // pung B2 + chow B4B5B6 + pung B7 + pung B8 + pair B9 = 14, one suit, no honours, no kong.
     const concealed = [...x3(B, 2), B(4), B(5), B(6), ...x3(B, 7), ...x3(B, 8), ...pr(B, 9)];
     const r = score({ concealed, winningTile: concealed[0]! });
-    expect(r.specialHand).toBe('Buried Treasure');
-    expect(r.total).toBe(1000);
+    // Buried Treasure now pays 500, a floor: this hand's ordinary score is higher, so that is what it pays
+    // (a special only takes the label when its fixed score is at least the ordinary total).
+    expect(r.specialHand).toBeNull();
+    expect(r.total).toBeGreaterThan(500);
   });
 
   it('Buried Treasure allows Winds and Dragons with the one suit', () => {

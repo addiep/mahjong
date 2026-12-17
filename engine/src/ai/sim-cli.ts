@@ -15,12 +15,17 @@
 import { simulate, compare, Variant } from './simulate.js';
 import { makeTuning, AiTuning } from './tuning.js';
 
+import { makeOddsLookup } from './odds-table.js';
+let lookup: ReturnType<typeof makeOddsLookup> | null = null;
+/** Measured special-hand odds, built on first use from sim-results/odds-parts. */
+const measured = (name: string, away: number, turnsLeft: number): number | undefined => (lookup ??= makeOddsLookup())(name, away, turnsLeft);
+
 const base: Variant = { label: 'current', tuning: makeTuning() };
 
 const v = (label: string, o: Partial<AiTuning>): Variant => ({ label, tuning: makeTuning(o) });
 
 /** Each experiment is a question; each challenger is played against the current AI. */
-export const EXPERIMENTS: Record<string, { question: string; challengers: Variant[] }> = {
+export const EXPERIMENTS: Record<string, { question: string; challengers: Variant[]; base?: Variant; both?: boolean }> = {
   'deal-suit': {
     question: 'Q1. How many tiles of one suit in the deal justify going for a clean hand? (otherwise go dirty at once)',
     challengers: [4, 5, 6, 7, 8].map(n => v(`clean only if >=${n} in suit`, { cleanMinSuitTiles: n })),
@@ -81,6 +86,52 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('margin 0.5 (more eager)', { commitMargin: 0.5 }),
     ],
   },
+
+  // --- 2026-12-17: measured odds by hand, tiles away and turns left ---
+  // --- 2026-12-17: fresh deals, other opponents, checked against the pre-2026-12-16 AI (all under the scores in force) ---
+  'fresh-vs-old': {
+    question: 'N1. Fresh deals (seed 500001+): the AI as now configured v the pre-2026-12-16 AI (chow, lone honours 11, margin 2, defence 4, guessed odds, no round-wind handling).',
+    base: v('old settings', { keep: { dragon: 11, ownWind: 11 }, chowMode: 'standard', commitMargin: 2, dangerScale: 4, oddsLookup: undefined, roundWindLone: undefined, roundWindPair: undefined, roundWindClaim: false }),
+    challengers: [v('current settings', {})],
+    both: true,
+  },
+  'vs-chowers': {
+    question: 'N2. Different opponents: the AI as now configured v players who always chow and hold lone dragons/winds (keep 11), as people at a table might.',
+    base: v('chow-happy opponents', { keep: { dragon: 11, ownWind: 11 }, chowMode: 'always', commitMargin: 2, dangerScale: 4, oddsLookup: undefined, roundWindLone: undefined, roundWindPair: undefined, roundWindClaim: false }),
+    challengers: [v('current settings', {})],
+    both: true,
+  },
+  'measured-odds': {
+    question: 'M1. Replace the guessed odds table with the measured one (by hand, tiles away, turns left). Margin = how much better than a normal hand a special must look.',
+    challengers: [0.7, 1, 1.5, 2].map(m => v(`measured odds, margin ${m}`, { oddsLookup: measured, commitMargin: m })),
+    both: true,
+  },
+  'wind-odds': {
+    question: 'C1. Round-wind handling plus the measured odds table together, under the new scores (BT 500, WS 500, APH 1000, UW 1000), against the shipped AI.',
+    challengers: [
+      v('round wind (keep 7/14 + claim) + measured odds, margin 1', { roundWindLone: 7, roundWindPair: 14, roundWindClaim: true, oddsLookup: measured, commitMargin: 1 }),
+      v('round wind (keep 7/14 + claim) + measured odds, margin 0.7', { roundWindLone: 7, roundWindPair: 14, roundWindClaim: true, oddsLookup: measured, commitMargin: 0.7 }),
+      v('round wind only (keep 7/14 + claim)', { roundWindLone: 7, roundWindPair: 14, roundWindClaim: true }),
+      v('measured odds only, margin 1', { oddsLookup: measured, commitMargin: 1 }),
+    ],
+    both: true,
+  },
+  'decisions': {
+    question: 'D1. Wind of the round, kongs and the East seat, each against the shipped AI.',
+    challengers: [
+      v('round wind lone keep 7', { roundWindLone: 7 }),
+      v('round wind lone keep 7 + pair 14', { roundWindLone: 7, roundWindPair: 14 }),
+      v('round wind pung claimed', { roundWindClaim: true }),
+      v('round wind keep 7/14 + claimed', { roundWindLone: 7, roundWindPair: 14, roundWindClaim: true }),
+      v('claimed kongs: always kong', { kongClaim: 'always' }),
+      v('claimed kongs: never (pung only)', { kongClaim: 'never' }),
+      v('suited kong only while 18+ turns left', { kongLateTurns: 18 }),
+      v('suited kong until 6 turns left', { kongLateTurns: 6 }),
+      v('no concealed/added kongs', { kongDeclare: 'never' }),
+      v('East defence scale 5', { eastDangerScale: 5 }),
+      v('East defence scale 0.5', { eastDangerScale: 0.5 }),
+    ],
+      },
   'specials': {
     question: 'Q6b. How eager should I be for special hands (incl. knitting/crocheting with --knit)?',
     challengers: [
@@ -122,7 +173,7 @@ async function runExperiment(name: string, hands: number, knit: boolean, only?: 
   const sign = (x: number, d = 1): string => (x >= 0 ? '+' : '') + x.toFixed(d);
   for (const ch of ex.challengers) {
     if (only && ch.label !== only) continue;
-    const r = await simulate([ch, base], { hands: hands2, knittingEnabled: knit });
+    const r = await simulate([ch, ex.base ?? base], { hands: hands2, knittingEnabled: knit, seed: Number(process.env.SIM_SEED ?? 1) });
     const c = compare(r, 0, 1);
     const verdict = c.pool.significant ? (c.pool.diff > 0 ? 'BETTER' : 'WORSE') : 'unclear';
     console.log(

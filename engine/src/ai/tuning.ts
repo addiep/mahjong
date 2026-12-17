@@ -13,6 +13,8 @@
  */
 
 /** Keep-values for discards: higher = held longer. Tiers are compared, so only the order matters. */
+import { makeOddsLookup } from './odds-lookup.js';
+
 export interface KeepTable {
   offSuitLone: number;
   offSuitWeak: number;
@@ -108,6 +110,37 @@ export interface AiTuning {
 
   // --- Claims (claims.ts) ---
   chowMode: ChowMode;
+
+  /**
+   * Odds test only (odds.ts). When set, once any special target is within
+   * `away` tiles (and still feasible) the seat commits to the best one and
+   * sticks to it until it is blocked or out of time. `name` is the per-hand
+   * state (the harness gives each controller its own object and clears it).
+   * Undefined = the normal commit rule.
+   */
+  stickyCommit?: { away: number; name: string | null };
+
+  /**
+   * Measured chance of completing a special hand (from the odds test), by hand,
+   * tiles away and turns left. When set, replaces the pComplete guesses.
+   * Return undefined for a hand with no measurement (falls back to pComplete).
+   */
+  oddsLookup?: ((name: string, away: number, turnsLeft: number) => number | undefined) | undefined;
+
+  // --- 2026-12-17 experiments (all off by default) ---
+  /** Keep-value of a lone / paired wind of the round that is not our own wind. */
+  roundWindLone?: number | undefined;
+  roundWindPair?: number | undefined;
+  /** Claim a pung of the wind of the round even though it is not our own wind. */
+  roundWindClaim?: boolean;
+  /** Claimed kong v pung: 'standard' = honours always, suited tiles while early. */
+  kongClaim?: 'standard' | 'always' | 'never';
+  /** Declare concealed / added kongs ('standard') or never. */
+  kongDeclare?: 'standard' | 'never';
+  /** Turns-left figure below which a suited kong is replaced by pung-and-hold. */
+  kongLateTurns?: number;
+  /** Defence scale used when this seat is East (dealer pays and collects double). */
+  eastDangerScale?: number;
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {
@@ -118,6 +151,12 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   pComplete:         [1, 0.45, 0.2, 0.08, 0.03],
   normalPlanEv:      40,
   commitMargin:      1,
+  // 2026-12-17: measured odds by hand, tiles away and turns left replace the guessed pComplete table.
+  oddsLookup:        makeOddsLookup(),
+  // 2026-12-17: round-wind handling (keep lone 7, pair 14, claim the pung).
+  roundWindLone:     7,
+  roundWindPair:     14,
+  roundWindClaim:    true,
   keep:              {},
   dangerScale:       2,
   baseHonourRisk:    0.4,

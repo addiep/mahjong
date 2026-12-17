@@ -413,7 +413,7 @@ const wrigglySnake: TargetSpec = {
   group: 'first',
   concealedOnly: true,
   lastTileMustBeSelfDrawn: false,
-  score: cfg => cfg.limit,
+  score: cfg => cfg.wrigglySnake,
   assess(view, ctx) {
     return finish(this, ctx.cfg, gateConcealed(view, () => {
       const counts = countsByKey(view.concealed);

@@ -44,6 +44,7 @@ export interface ScoringConfig {
   /** Half-limit hands (Clean Pairs, Crocheting). */
   readonly halfLimit:              number; // 500
   readonly buriedTreasure:         number; // 1000
+  readonly wrigglySnake:           number; // 1000
   readonly buriedTreasureFishing:  number; // 400
   readonly allPairsHonours:        number; // 500
   readonly allPairsHonoursFishing: number; // 200
@@ -66,10 +67,11 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   noChows:          10,
 
   limit:                  1000,
-  doubleLimit:            2000,
+  doubleLimit:            1000,
   halfLimit:              500,
-  buriedTreasure:         1000,
+  buriedTreasure:         500,
+  wrigglySnake:           500,
   buriedTreasureFishing:  400,
-  allPairsHonours:        500,
+  allPairsHonours:        1000,
   allPairsHonoursFishing: 200,
 };

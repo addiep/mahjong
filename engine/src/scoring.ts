@@ -402,7 +402,7 @@ function detectGroupSpecials(hand: FullHand, input: ScoreInput, cfg: ScoringConf
   // Buried Treasure: fully concealed CLEAN hand (one suit, Winds and Dragons allowed),
   // no kongs. Chows are allowed. (Self-draw of the winning tile is implied by fully concealed.)
   if (fullyConcealed && suitedSuits(all).size === 1 && groups.every(g => g.kind !== 'kong')) {
-    hits.push({ name: 'Buried Treasure', score: cfg.limit, priority: PRIORITY.buriedTreasure });
+    hits.push({ name: 'Buried Treasure', score: cfg.buriedTreasure, priority: PRIORITY.buriedTreasure });
   }
 
   if (noChows) {
@@ -458,7 +458,7 @@ function detectConcealedSpecials(tiles: readonly Tile[], input: ScoreInput, cfg:
   // Run, Pung and Pair: single suit, all of 1..9 present, plus a pung and a pair.
   if (isRunPungAndPair(tiles)) hits.push({ name: 'Run, Pung and Pair', score: cfg.limit, priority: PRIORITY.bespokeRunPung });
 
-  if (isWrigglingSnake(tiles)) hits.push({ name: 'Wriggly Snake', score: cfg.limit, priority: P });
+  if (isWrigglingSnake(tiles)) hits.push({ name: 'Wriggly Snake', score: cfg.wrigglySnake, priority: P });
   if (isThirteenWonders(tiles)) hits.push({ name: 'Unique Wonder', score: cfg.doubleLimit, priority: P });
   if (isWindyDragons(tiles)) hits.push({ name: 'Windy Dragons', score: cfg.limit, priority: P });
   if (isDragonfly(tiles)) hits.push({ name: 'Dragonfly', score: cfg.halfLimit, priority: P });

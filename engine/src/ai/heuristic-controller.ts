@@ -175,7 +175,8 @@ export class HeuristicController implements PlayerController {
     // honours can never form a chow so they always trigger the kong; a suited
     // quartet is kept back only when one copy could instead complete a chow.
     const concealedKongTileId = findConcealedKong(player);
-    if (concealedKongTileId !== null && !canFormCompleteChow(player, concealedKongTileId)) {
+    const kongsOn = this.tuning.kongDeclare !== 'never';
+    if (kongsOn && concealedKongTileId !== null && !canFormCompleteChow(player, concealedKongTileId)) {
       return { type: 'DECLARE_CONCEALED_KONG', tileId: concealedKongTileId };
     }
 
@@ -185,7 +186,7 @@ export class HeuristicController implements PlayerController {
     // high piece of a run), keep the tile for the chow instead: it is likely to
     // contribute to winning faster than the extra kong replacement draw.
     const kongTileId = findAddedKong(player);
-    if (kongTileId !== null && !canFormCompleteChow(player, kongTileId)) {
+    if (kongsOn && kongTileId !== null && !canFormCompleteChow(player, kongTileId)) {
       return { type: 'DECLARE_ADDED_KONG', tileId: kongTileId };
     }
 

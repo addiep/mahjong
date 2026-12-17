@@ -17,6 +17,14 @@
  */
 
 import { buildWall } from '../wall.js';
+import { DEFAULT_SCORING_CONFIG } from '../scoring-config.js';
+{
+  const c = DEFAULT_SCORING_CONFIG as { buriedTreasure: number; wrigglySnake: number; allPairsHonours: number; doubleLimit: number };
+  if (process.env.SIM_BT)  c.buriedTreasure  = Number(process.env.SIM_BT);
+  if (process.env.SIM_WS)  c.wrigglySnake    = Number(process.env.SIM_WS);
+  if (process.env.SIM_APH) c.allPairsHonours = Number(process.env.SIM_APH);
+  if (process.env.SIM_UW)  c.doubleLimit     = Number(process.env.SIM_UW);
+}
 import { createGameState, DEFAULT_CONFIG, GameConfig, GameState, SeatIndex } from '../game-state.js';
 import { GameRunner } from '../game-runner.js';
 import { scoreWinningHand, scoreExposedMelds } from '../scoring.js';
