@@ -111,8 +111,11 @@ function playerVoice(text: string): { voice: SpeechSynthesisVoice | undefined; p
 export function spokenText(text: string): string {
   const discard = /^.+ discarded the (.+)$/.exec(text);
   if (discard) {
-    // 'the 1 of circles' is 'one circle' aloud; bamboo has no plural.
-    return discard[1]!.replace(' of ', ' ').replace(/^1 (characters|circles)$/, (_, suit: string) => `1 ${suit.slice(0, -1)}`);
+    // Aloud: '1 circle', '1 character', '1 bamboo', but '4 bamboos' like the others.
+    const [, value, suit] = /^(\S+) of (\w+)$/.exec(discard[1]!) ?? [];
+    if (!value || !suit) return discard[1]!.replace(' of ', ' ');
+    const plural = suit === 'bamboo' ? 'bamboos' : suit;
+    return value === '1' ? `1 ${suit.replace(/s$/, '')}` : `${value} ${plural}`;
   }
   const claim = /^.+ (pung|kong|chow)ed the .+$/.exec(text);
   if (claim) return claim[1]!;
