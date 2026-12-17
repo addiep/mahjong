@@ -106,7 +106,9 @@ function Stack({ stack, ring, slot, scale, counted }: {
         top: `${slot.y}px`,
         transform: `translate(-50%, -50%) rotate(${slot.vertical ? 90 : 0}deg) scale(${scale})`,
         zIndex: stack.loose ? 1 : undefined,
-      }}
+        // A loose tile rests on whatever is left of its stack: 12 px a layer.
+        ...(stack.loose ? { '--loose-lift': `${-12 * (+stack.bottom + +stack.top)}px` } : {}),
+      } as CSSProperties}
     >
       {stack.bottom && <span className={`${styles.backTile} ${styles.backBottom}`} />}
       {stack.top && (

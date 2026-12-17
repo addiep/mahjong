@@ -84,6 +84,18 @@ describe('loose tiles', () => {
   });
 });
 
+describe('the hand reaching for a loose tile', () => {
+  it('always finds exactly one loose tile leaving, at every replacement', () => {
+    for (const cut of cuts) {
+      for (let r = 0; r <= 30; r++) {
+        const before = wallView({ cut, remaining: 91 - r, replacements: r });
+        const after = wallView({ cut, remaining: 90 - r, replacements: r + 1 });
+        expect(before.filter((s, i) => s.loose && !after[i]!.loose)).toHaveLength(1);
+      }
+    }
+  });
+});
+
 describe('replacement count', () => {
   it('matches the bonus tiles set aside in the opening hands', () => {
     for (let i = 0; i < 50; i++) {
