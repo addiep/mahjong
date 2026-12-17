@@ -105,12 +105,15 @@ function playerVoice(text: string): { voice: SpeechSynthesisVoice | undefined; p
  * What to say aloud for an event line. Discards and claims are by far the most
  * frequent, so they are cut to the essentials: 'AI 4 discarded the 4 of
  * characters' becomes '4 characters', and 'AI 4 punged the 7 of bamboo'
- * becomes 'pung'. The player's voice says who it was. The written log keeps
+ * becomes 'pung'. A single is spoken in the singular: '1 circle'. The player's voice says who it was. The written log keeps
  * the full line, and every other event is spoken as written.
  */
 export function spokenText(text: string): string {
   const discard = /^.+ discarded the (.+)$/.exec(text);
-  if (discard) return discard[1]!.replace(' of ', ' ');
+  if (discard) {
+    // 'the 1 of circles' is 'one circle' aloud; bamboo has no plural.
+    return discard[1]!.replace(' of ', ' ').replace(/^1 (characters|circles)$/, (_, suit: string) => `1 ${suit.slice(0, -1)}`);
+  }
   const claim = /^.+ (pung|kong|chow)ed the .+$/.exec(text);
   if (claim) return claim[1]!;
   if (/^.+ added a kong of .+$/.test(text)) return 'kong';
