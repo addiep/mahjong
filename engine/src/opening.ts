@@ -94,13 +94,15 @@ export function looseStacks(cut: WallCut): readonly [number, number] {
 }
 
 /**
- * The stack the j-th loose tile (0 is the next one used) sits on. The first two
- * are the lifted break tiles; after that each is taken off the far end of the
- * wall and set on top, a stack further in than the far end has yet reached.
+ * The stack the j-th loose tile (0 is the next one used) sits on. They go in
+ * pairs: the first pair are the two lifted break tiles, on the end stack of the
+ * wall and the one two along from it (one stack between them). When both are
+ * used, the end stack is taken whole and its two tiles are set on top of the
+ * new end stack and the one two along from it, and so on.
  */
 export function looseTileStack(cut: WallCut, j: number): number {
-  if (j < 2) return looseStacks(cut)[j]!;
-  return ((breakStack(cut) - 2 - j) % RING_STACKS + RING_STACKS) % RING_STACKS;
+  const end = breakStack(cut) - 1 - Math.floor(j / 2);
+  return (((j % 2 === 0 ? end - 2 : end) % RING_STACKS) + RING_STACKS) % RING_STACKS;
 }
 
 // --- The deal -----
@@ -194,14 +196,16 @@ export function wallView({
   const dealt = dealSteps !== undefined
     ? DEAL_STEPS.slice(0, dealSteps).reduce((n, s) => n + s.tiles.length, 0) : 0;
   const left = Math.max(0, remaining ?? TOTAL_TILES - dealt - replacements);
-  // Two loose tiles are always up on the wall: the next two to be used.
-  const looseNow = [replacements, replacements + 1].filter(j => j - replacements < left);
+  // The loose tiles go in pairs, and a pair is replaced only when both are used.
+  const pair = Math.floor(replacements / 2);
+  const looseNow = [replacements, replacements + 1]
+    .filter(j => j <= pair * 2 + 1 && j - replacements < left);
 
-  // Far end first: where the two ends meet, the front takes what is left. Each
-  // loose tile after the first two has come off the far end to sit on the wall.
+  // Far end first: where the two ends meet, the front takes what is left. From
+  // the second pair on, the loose tiles have come off the far end a stack at a
+  // time; the ones not yet used are up on the wall.
   const farEnd = new Set<Ordinal>();
-  for (let k = 0; k < replacements; k++) {
-    // Used already, or lifted up as one of the two loose tiles now showing.
+  for (let k = 0; k < pair * 2; k++) {
     if (k + 2 < replacements || looseNow.includes(k + 2)) farEnd.add(farEndOrdinal(k));
   }
   farEnd.forEach(take);

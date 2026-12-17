@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEAL_STEPS, RING_STACKS, breakStack, dealtTo, looseStacks, throwDice, wallSeatFor,
+  DEAL_STEPS, RING_STACKS, breakStack, dealtTo, looseStacks, looseTileStack, throwDice, wallSeatFor,
   wallStart, wallView, type WallCut,
 } from '../opening.js';
 import { buildWall } from '../wall.js';
@@ -63,24 +63,28 @@ describe('wall view', () => {
 });
 
 describe('loose tiles', () => {
-  it('keeps two loose tiles up on separate stacks all through play', () => {
+  it('goes in pairs: two up, then one, until both are used and two more are set up', () => {
     for (const cut of cuts) {
       for (let replacements = 0; replacements <= 30; replacements++) {
         const view = wallView({ cut, remaining: 91 - replacements, replacements });
         const loose = view.flatMap((s, i) => (s.loose ? [i] : []));
-        expect(loose).toHaveLength(2);
-        // The one about to be used is on a stack that still stands.
-        expect(view[loose[0]!]!.top || view[loose[0]!]!.bottom).toBe(true);
+        expect(loose).toHaveLength(replacements % 2 === 0 ? 2 : 1);
+        // They rest on stacks that stand two high, so no stray single tile.
+        for (const i of loose) expect(view[i]!.top && view[i]!.bottom).toBe(true);
+        // Every other stack at the end of the wall is whole too, or gone.
+        const odd = view.filter(s => s.top !== s.bottom);
+        expect(odd.length).toBeLessThanOrEqual(1);
       }
     }
   });
 
-  it('puts the next loose tile up as one is used', () => {
-    const cut = cuts[5]!;
-    const before = wallView({ cut, remaining: 91, replacements: 0 });
-    const after = wallView({ cut, remaining: 90, replacements: 1 });
-    expect(after.filter(s => s.loose)).toHaveLength(2);
-    expect(before.findIndex((s, i) => s.loose && !after[i]!.loose)).toBe(looseStacks(cut)[0]);
+  it('keeps one stack between the pair, at the end of the wall', () => {
+    for (const cut of cuts) {
+      for (const replacements of [0, 2, 4, 10]) {
+        const [a, b] = [0, 1].map(i => looseTileStack(cut, replacements + i));
+        expect((b! - a! + RING_STACKS) % RING_STACKS).toBe(2);
+      }
+    }
   });
 });
 
