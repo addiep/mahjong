@@ -141,6 +141,17 @@ export interface AiTuning {
   kongLateTurns?: number;
   /** Defence scale used when this seat is East (dealer pays and collects double). */
   eastDangerScale?: number;
+  /**
+   * Defence ceiling test only: the AI is told exactly which tile would let an opponent win
+   * (it reads their real hand). A discard that wins for someone gets this penalty; nothing else
+   * gets any. Undefined = the normal inference-based defence.
+   */
+  oracleDefence?: number | undefined;
+  /**
+   * 'Play faster when someone looks close': while any opponent reads as 'near' or 'ready',
+   * these settings replace the normal ones for that decision.
+   */
+  rushWhenThreatened?: { chowMode?: ChowMode; commitMargin?: number } | undefined;
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {

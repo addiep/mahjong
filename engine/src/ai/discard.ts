@@ -27,6 +27,7 @@
  * no side effects.
  */
 
+import { isWinningHand } from '../hand-evaluator.js';
 import {
   Tile, TileId, SuitedTile,
   isSuited, isWind, isDragon, isHonour, isTerminal, tileKey,
@@ -246,6 +247,15 @@ export function defensivePenalty(
   state: GameState, seat: SeatIndex, tile: Tile, table?: TableInference,
 ): number {
   if (!isSuited(tile) && !isHonour(tile)) return 0; // bonus tiles: never a claim risk
+
+  const oracle = activeTuning().oracleDefence;
+  if (oracle !== undefined) {
+    for (const opp of state.players) {
+      if (opp.seat === seat) continue;
+      if (isWinningHand([...opp.concealed, tile], opp.melds, state.config)) return oracle;
+    }
+    return 0;
+  }
 
   const inferred = table ?? inferTable(state);
   const T = activeTuning();

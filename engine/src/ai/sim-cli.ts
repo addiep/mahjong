@@ -101,6 +101,18 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
     challengers: [v('current settings', {})],
     both: true,
   },
+  // --- 2026-12-17: how much could defence be worth, and does playing faster help? ---
+  'defence-ceiling': {
+    question: 'D2. Defence ceiling and the rush idea, against the current AI. Oracle = the AI knows exactly which discard would let an opponent win (perfect information, not available to a real player). Rush = while an opponent reads near or ready, play for a quicker ordinary hand.',
+    challengers: [
+      v('oracle defence: never throw a winning tile', { oracleDefence: 1000 }),
+      v('oracle defence, mild (penalty 10)', { oracleDefence: 10 }),
+      v('rush: chow when someone looks close', { rushWhenThreatened: { chowMode: 'standard' } }),
+      v('rush: no special-hand chasing (margin 3)', { rushWhenThreatened: { commitMargin: 3 } }),
+      v('rush: both', { rushWhenThreatened: { chowMode: 'standard', commitMargin: 3 } }),
+    ],
+    both: true,
+  },
   'measured-odds': {
     question: 'M1. Replace the guessed odds table with the measured one (by hand, tiles away, turns left). Margin = how much better than a normal hand a special must look.',
     challengers: [0.7, 1, 1.5, 2].map(m => v(`measured odds, margin ${m}`, { oddsLookup: measured, commitMargin: m })),

@@ -122,6 +122,14 @@ export class HeuristicController implements PlayerController {
 
   constructor(private readonly seat: SeatIndex, private readonly tuning: AiTuning = DEFAULT_TUNING as AiTuning) {}
 
+  /** The tuning for this decision: the rush settings replace the normal ones while an opponent looks close. */
+  private tuningFor(state: GameState): AiTuning {
+    const rush = this.tuning.rushWhenThreatened;
+    if (!rush) return this.tuning;
+    const threatened = inferTable(state).players.some(p => p.seat !== this.seat && (p.closeness.level === 'near' || p.closeness.level === 'ready'));
+    return threatened ? { ...this.tuning, ...rush } : this.tuning;
+  }
+
   /** Forget all per-hand strategy state (called automatically on a new hand). */
   reset(): void {
     this.mode = 'clean';
@@ -154,11 +162,11 @@ export class HeuristicController implements PlayerController {
   }
 
   async getDiscardAction(state: GameState, seat: SeatIndex): Promise<DiscardAction> {
-    return withTuning(this.tuning, () => this.discardAction(state, seat));
+    return withTuning(this.tuningFor(state), () => this.discardAction(state, seat));
   }
 
   async getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision> {
-    return withTuning(this.tuning, () => this.claimDecision(state, seat));
+    return withTuning(this.tuningFor(state), () => this.claimDecision(state, seat));
   }
 
   private discardAction(state: GameState, seat: SeatIndex): DiscardAction {
