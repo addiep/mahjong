@@ -654,9 +654,15 @@ class FallbackController implements PlayerController {
     }
   }
 
-  /** A connected person presses Deal; an absent one has it done for them. */
-  dealsByHand(): boolean {
-    return this.socket !== null;
+  /**
+   * A connected person presses Deal, but only when they have a claim to weigh it
+   * against (Claim is then shown beside it). With no claim to make, or no one
+   * connected, the hand goes out on its own. Without assisted claiming Claim is
+   * always shown, so Deal is too.
+   */
+  dealsByHand(state: GameState, seat: SeatIndex): boolean {
+    return this.socket !== null
+      && (state.config.assistedClaims === false || hasValidClaim(state, seat));
   }
 
   getDiscardAction(state: GameState, seat: SeatIndex): Promise<DiscardAction> {

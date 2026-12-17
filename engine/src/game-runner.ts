@@ -44,10 +44,11 @@ export interface PlayerController {
   getClaimDecision(state: GameState, seat: SeatIndex): Promise<ClaimDecision>;
 
   /**
-   * True if this seat sends its own hand out for the next tile. Its claim
-   * decision then stays open until it does (answering 'pass') or claims.
+   * True if this seat sends its own hand out for the next tile, by pressing
+   * Deal. Its claim decision then stays open until it does (answering 'pass')
+   * or claims. A seat with nothing to choose between has the hand go on its own.
    */
-  dealsByHand?(): boolean;
+  dealsByHand?(state: GameState, seat: SeatIndex): boolean;
 }
 
 export class GameRunner {
@@ -140,7 +141,7 @@ export class GameRunner {
     return {
       seat,
       source,
-      byHand: source === 'wall' && this.controllers[seat]!.dealsByHand?.() === true,
+      byHand: source === 'wall' && this.controllers[seat]!.dealsByHand?.(this.state, seat) === true,
     };
   }
 

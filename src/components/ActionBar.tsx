@@ -3,7 +3,9 @@
  *
  * The local player's Claim button, live while the hand is out fetching the next
  * tile (state.reach). Pressing it stops the hand and offers the claims. When the
- * next tile is theirs, a Deal button sends the hand out (it answers 'pass').
+ * next tile is theirs and they have a claim to weigh, a Deal button sits beside
+ * Claim and sends the hand out (it answers 'pass'); with no claim to make, the
+ * hand goes out on its own and there is no button.
  *
  * Assisted claim mode shows Claim only when a claim is valid, and then only the
  * valid ones. Without it every claim is always offered, and one the hand cannot
