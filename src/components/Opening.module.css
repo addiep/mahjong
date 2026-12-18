@@ -85,7 +85,7 @@
   z-index: 50;
   box-sizing: border-box;
   border-radius: 5px;
-  background: #25856f;
+  background: var(--wall-back) center / 100% 100% no-repeat, #25856f;
   border: 1.5px solid #16564a;
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
   pointer-events: none;

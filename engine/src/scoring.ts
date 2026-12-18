@@ -321,10 +321,14 @@ function scoreNormalReading(hand: FullHand, input: ScoreInput, cfg: ScoringConfi
   if (hand.groups.every(g => g.concealed)) addDouble('all concealed', 1);
 
   // Special winning circumstance (grouped as a single doubling).
-  const looseTile = input.winContext.source === 'dead-wall-replacement';
-  if (looseTile || input.winContext.isLastWallTile || input.lastDiscard || input.originalCall || input.robbingKong) {
-    addDouble('special winning circumstance', 1);
-  }
+  // The label names which circumstance(s) applied; still only one doubling however many do.
+  const circumstances: string[] = [];
+  if (input.winContext.source === 'dead-wall-replacement') circumstances.push('loose tile');
+  if (input.winContext.isLastWallTile) circumstances.push('last tile of the wall');
+  if (input.lastDiscard) circumstances.push('last discard');
+  if (input.robbingKong) circumstances.push('robbing the kong');
+  if (input.originalCall) circumstances.push('original call');
+  if (circumstances.length > 0) addDouble(`special winning circumstance (${circumstances.join(', ')})`, 1);
 
   // Purity: one suit, no Winds or Dragons (×3 in all, 2026-12-08).
   if (hasSuited && !hasHonour && suits.size === 1) {

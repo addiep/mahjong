@@ -33,8 +33,8 @@
   inset: 0;
   box-sizing: border-box;
   border-radius: 5px;
-  /* One face colour for every tile; --h is its layer (1 = on the table). */
-  background: #25856f;
+  /* One face colour for every tile, carrying the same lattice back as the hand tiles; --h is its layer (1 = on the table). */
+  background: var(--wall-back) center / 100% 100% no-repeat, #25856f;
   border: 1.5px solid #16564a;
   transform: translateY(calc(var(--h, 1) * -10px));
   /* Its thickness, hanging below the face, outlined so stacked layers read apart. */
