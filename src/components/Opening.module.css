@@ -85,8 +85,8 @@
   z-index: 50;
   box-sizing: border-box;
   border-radius: 5px;
-  background: var(--wall-back) center / 100% 100% no-repeat, #25856f;
-  border: 1.5px solid #16564a;
+  background: var(--wall-back) center / 100% 100% no-repeat, #d8b878;
+  border: 1.5px solid #8a6c34;
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
   pointer-events: none;
 }

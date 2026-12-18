@@ -34,15 +34,15 @@
   box-sizing: border-box;
   border-radius: 5px;
   /* One face colour for every tile, carrying the same lattice back as the hand tiles; --h is its layer (1 = on the table). */
-  background: var(--wall-back) center / 100% 100% no-repeat, #25856f;
-  border: 1.5px solid #16564a;
+  background: var(--wall-back) center / 100% 100% no-repeat, #d8b878;
+  border: 1.5px solid #8a6c34;
   transform: translateY(calc(var(--h, 1) * -10px));
   /* Its thickness, hanging below the face, outlined so stacked layers read apart. */
-  box-shadow: 0 10px 0 0 #11463d, 0 10px 0 1.5px #0a2d26;
+  box-shadow: 0 10px 0 0 #a8854a, 0 10px 0 1.5px #6b5229;
 }
 
 /* The stacks counted off by the second throw. */
 .counted .backTile {
   border-color: #f2c85b;
-  box-shadow: 0 10px 0 0 #11463d, 0 10px 0 1.5px #0a2d26, 0 0 6px 1px rgba(242, 200, 91, 0.8);
+  box-shadow: 0 10px 0 0 #a8854a, 0 10px 0 1.5px #6b5229, 0 0 6px 1px rgba(242, 200, 91, 0.8);
 }

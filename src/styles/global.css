@@ -12,7 +12,7 @@
 
 :root {
   /* The lattice back shared by every face-down wall tile (wall, flying deal tiles, carried tile). */
-  --wall-back: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 74' preserveAspectRatio='none'><path d='M 7 3 H 47 Q 51.4 3 51.4 7' fill='none' stroke='rgba(255,255,255,0.3)' stroke-width='1.8' stroke-linecap='round'/><g fill='none' stroke-width='1.6'><rect x='15' y='22' width='24' height='24' rx='3' transform='rotate(45 27 34)' stroke='%2366c3a4'/><rect x='19.5' y='26.5' width='15' height='15' rx='2' transform='rotate(45 27 34)' stroke='%2395dcc0'/></g><g fill='%2395dcc0'><circle cx='27' cy='34' r='2.8'/></g><g fill='%2366c3a4'><circle cx='27' cy='12' r='1.8'/><circle cx='27' cy='56' r='1.8'/><circle cx='9' cy='34' r='1.8'/><circle cx='45' cy='34' r='1.8'/></g></svg>");
+  --wall-back: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 74' preserveAspectRatio='none'><path d='M 7 3 H 47 Q 51.4 3 51.4 7' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='1.8' stroke-linecap='round'/><g fill='none' stroke-width='1.6'><rect x='15' y='22' width='24' height='24' rx='3' transform='rotate(45 27 34)' stroke='%238f6d30'/><rect x='19.5' y='26.5' width='15' height='15' rx='2' transform='rotate(45 27 34)' stroke='%236b4f1f'/></g><g fill='%236b4f1f'><circle cx='27' cy='34' r='2.8'/></g><g fill='%238f6d30'><circle cx='27' cy='12' r='1.8'/><circle cx='27' cy='56' r='1.8'/><circle cx='9' cy='34' r='1.8'/><circle cx='45' cy='34' r='1.8'/></g></svg>");
   --felt-1: #217a63;
   --felt-2: #185a4a;
   --felt-edge: #0e352b;

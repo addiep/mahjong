@@ -57,8 +57,8 @@ const COL = {
   green: '#2E7D32', greenDk: '#1B5E20', greenHi: '#4C9B50',
   blue: '#225E9B', navy: '#1F3A5F',
   purple: '#6E4FA3', amber: '#BD8A18', selected: '#2E7D32',
-  backHi: '#27836C', backFill: '#1F6F5C', backLo: '#164F41', backEdge: '#0F3B30',
-  backMotif: '#57B294', backMotifDim: '#3D8F76',
+  backHi: '#E6CC93', backFill: '#D8B878', backLo: '#BD9A5C', backEdge: '#7C6030',
+  backMotif: '#6B4F1F', backMotifDim: '#8F6D30',
   gold: '#D4A017', highlightRed: '#C2362B',
 } as const;
 
