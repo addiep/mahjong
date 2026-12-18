@@ -280,6 +280,7 @@ export function PlayerHand({
             <div
               key={tile.id}
               data-tile
+              data-tile-id={tile.id}
               role="listitem"
               className={`${styles.slot} ${isDragged ? styles.dragging : ''} ${isSelected && !isDragged ? styles.isSelected : ''} ${isDrawn && !isSelected ? styles.isDrawn : ''}`}
               style={{

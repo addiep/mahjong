@@ -33,39 +33,16 @@
   inset: 0;
   box-sizing: border-box;
   border-radius: 5px;
-}
-
-/* Distinct shades so the two layers read apart: drawing the top tile reveals
-   the darker bottom tile, a visible change for every single draw. */
-.backBottom {
-  background: #11463d;
-  border: 1.5px solid #0c322b;
-}
-
-.backTop {
+  /* One face colour for every tile; --h is its layer (1 = on the table). */
   background: #25856f;
   border: 1.5px solid #16564a;
-  transform: translateY(-12px);
-}
-
-/* Single remaining tile (upper has been drawn): same shade as the bottom tile,
-   raised by half the full-stack depth so it reads as a 3D tile rather than a
-   flat rectangle. The backBottom behind it provides the depth shadow. */
-.backHalfTop {
-  background: #11463d;
-  border: 1.5px solid #0c322b;
-  transform: translateY(-6px);
-}
-
-/* A loose tile, sitting on top of the two-high wall: same face as the top
-   layer, lifted a full tile's depth higher, with a shadow cast down onto the
-   stack beneath so it reads as resting on it. */
-.backLoose {
-  background: #25856f;
-  border: 1.5px solid #16564a;
-  transform: translateY(var(--loose-lift, -24px));
-  box-shadow: 0 5px 5px -1px rgba(0, 0, 0, 0.5);
+  transform: translateY(calc(var(--h, 1) * -10px));
+  /* Its thickness, hanging below the face, outlined so stacked layers read apart. */
+  box-shadow: 0 10px 0 0 #11463d, 0 10px 0 1.5px #0a2d26;
 }
 
 /* The stacks counted off by the second throw. */
-.counted .backTile { border-color: #f2c85b; box-shadow: 0 0 6px 1px rgba(242, 200, 91, 0.8); }
+.counted .backTile {
+  border-color: #f2c85b;
+  box-shadow: 0 10px 0 0 #11463d, 0 10px 0 1.5px #0a2d26, 0 0 6px 1px rgba(242, 200, 91, 0.8);
+}

@@ -49,6 +49,8 @@ import { ActionBar } from './ActionBar';
 import { HandReach } from './HandReach';
 import { TripHands } from './TripHands';
 import { useClaimHand } from '../hooks/useClaimHand';
+import { useLooseRestock } from '../hooks/useLooseRestock';
+import { useDiscardThrow } from '../hooks/useDiscardThrow';
 import styles from './Board.module.css';
 
 type SeatPosition = 'bottom' | 'right' | 'top' | 'left';
@@ -129,6 +131,8 @@ export function Board({
     positions[(seat - base + config.playerCount) % config.playerCount] ?? 'bottom';
   const deal = useDealProgress(state, positionOf);
   useClaimHand(state, positionOf);
+  useLooseRestock(state, positionOf);
+  useDiscardThrow(state);
 
   const seatByPosition = new Map<SeatPosition, PlayerState>();
   for (const player of players) {

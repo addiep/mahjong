@@ -14,10 +14,10 @@
  * (the two ends of one linear strip, wrapped into a ring, necessarily recede
  * in opposite rotational senses).
  *
- * Each stack is two tiles: a darker bottom and a lighter top raised onto it. An
- * odd remaining count renders the front stack as a single bottom tile with half
- * the full-stack depth, so every individual draw is visible (the top goes, then
- * the bottom) and the remaining tile still reads as a 3D tile.
+ * Each stack is two tiles. Every tile shows the same light top face, raised a layer
+ * above the one beneath it, with its thickness showing below (2026-12-18). An odd
+ * remaining count renders the front stack as one such tile, so every individual
+ * draw is visible and a lone tile looks as solid as a full stack.
  *
  * Presentational only: it reads counts from the GameState wall; the discards are
  * passed as children and sit inset within the ring.
@@ -106,15 +106,15 @@ function Stack({ stack, ring, slot, scale, counted }: {
         top: `${slot.y}px`,
         transform: `translate(-50%, -50%) rotate(${slot.vertical ? 90 : 0}deg) scale(${scale})`,
         zIndex: stack.loose ? 1 : undefined,
-        // A loose tile rests on whatever is left of its stack: 12 px a layer.
-        ...(stack.loose ? { '--loose-lift': `${-12 * (+stack.bottom + +stack.top)}px` } : {}),
       } as CSSProperties}
     >
-      {stack.bottom && <span className={`${styles.backTile} ${styles.backBottom}`} />}
-      {stack.top && (
-        <span className={`${styles.backTile} ${stack.bottom ? styles.backTop : styles.backHalfTop}`} />
+      {/* Every tile has the same light top face, raised one layer higher than the one below,
+          with its own thickness showing beneath. Removing one leaves the next looking solid. */}
+      {stack.bottom && <span className={styles.backTile} style={{ '--h': 1 } as CSSProperties} />}
+      {stack.top && <span className={styles.backTile} style={{ '--h': stack.bottom ? 2 : 1 } as CSSProperties} />}
+      {stack.loose && (
+        <span className={styles.backTile} style={{ '--h': +stack.bottom + +stack.top + 1 } as CSSProperties} />
       )}
-      {stack.loose && <span className={`${styles.backTile} ${styles.backLoose}`} />}
     </div>
   );
 }
