@@ -68,7 +68,6 @@ function seatPositions(playerCount: number): SeatPosition[] {
 export interface BoardProps {
   readonly state: GameState;
   readonly localSeat?: SeatIndex | undefined;
-  readonly revealAll?: boolean | undefined;
   readonly onDiscard?: ((tileId: TileId) => void) | undefined;
   readonly onDeclareWin?: (() => void) | undefined;
   readonly onAddKong?: ((tileId: TileId) => void) | undefined;
@@ -105,7 +104,6 @@ function turnSeat(state: GameState): SeatIndex {
 export function Board({
   state,
   localSeat,
-  revealAll = true,
   onDiscard,
   onDeclareWin,
   onAddKong,
@@ -153,7 +151,7 @@ export function Board({
         position={position}
         pending={opening ? pendingHand(state, player, deal) : undefined}
         isCurrent={opening ? player.seat === opening.thrower && !deal : player.seat === turnSeat(state)}
-        faceDown={!revealAll && player.seat !== base}
+        faceDown={player.seat !== base}
         interactive={isInteractive}
         isDiscarding={isDiscarding}
         onDiscard={isInteractive ? onDiscard : undefined}
