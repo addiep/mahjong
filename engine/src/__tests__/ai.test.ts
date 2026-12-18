@@ -242,10 +242,19 @@ describe('chooseClaimDecision', () => {
     expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pung');
   });
 
-  it('passes chows by default', () => {
+  it('passes chows when the late-draw rule is off', () => {
+    withTuning(makeTuning({ chowDrawMax: undefined }), () => {
+      const concealed = [bam(3), bam(5), chr(1)];
+      const st = claimState(concealed, bam(4), 1, 0);
+      expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pass');
+    });
+  });
+
+  it('chows by default when there are no draws left to finish the run', () => {
+    // the toy state has an empty wall, so waiting cannot complete the shape
     const concealed = [bam(3), bam(5), chr(1)];
     const st = claimState(concealed, bam(4), 1, 0);
-    expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('pass');
+    expect(chooseClaimDecision(st, 1, cleanPlan('bamboo')).type).toBe('chow');
   });
 
   it('only the seat right of the discarder may chow', () => {
@@ -536,5 +545,49 @@ describe('chooseDiscardTile -- defensive overlay changes the pick among equally 
       { wall: wallOf(12), discardLog: [] }, // turnsLeft = 3, a clear late-game signal
     );
     expect(chooseDiscardTile(st, 0, plan)).toBe(cir(9).id);
+  });
+});
+
+// --- Expert holdings model (2026-12-18) -----
+import { holdingsModel, claimChance } from '../ai/holdings.js';
+
+describe('holdings model', () => {
+  // Seat 0 holds two 4 bams. Seat 1 has thrown only circles and characters (so reads as collecting bams);
+  // seat 2 has thrown a mix. No 4 bam on the table.
+  const log = [
+    ...[1, 2, 3, 4, 6, 7].map((v, n) => ({ seat: 1 as SeatIndex, tile: n % 2 ? cir(v) : chr(v) })),
+    ...[1, 2, 3].map(v => ({ seat: 2 as SeatIndex, tile: bam(v) })),
+    ...[1, 2, 3].map(v => ({ seat: 2 as SeatIndex, tile: cir(v) })),
+  ];
+  const mk = () => {
+    const thirteen = (s: SeatIndex) => Array.from({ length: 13 }, (_, i) => ALL[i + 10 * s]!);
+    const st = makeState(
+      [player(0, [bam(4), bam(4, 1), bam(5), bam(6), cir(9), chr(9), wind('west'), dragon('red'), chr(8), cir(8), wind('north'), bam(9), bam(8)]),
+       player(1, thirteen(1)), player(2, thirteen(2)), player(3, thirteen(3))],
+      { discardLog: log as any, discardPool: log.map(l => l.tile),
+        wall: { live: ALL.slice(100, 140), dead: ALL.slice(140, 144) } as Wall },
+    );
+    return st;
+  };
+
+  it('splits every unseen copy between the wall and the opponents (nothing created or lost)', () => {
+    const st = mk();
+    const m = holdingsModel(st, 0);
+    const i = 3; // bamboo 4
+    const total = m.wall[i]! + [1, 2, 3].reduce((a, s) => a + m.held.get(s as SeatIndex)![i]!, 0);
+    expect(total).toBeCloseTo(2, 5); // 4 copies, I hold 2, none on the table
+  });
+
+  it('puts more of the missing bam 4s with the player who looks to be collecting bams', () => {
+    const m = holdingsModel(mk(), 0);
+    expect(m.held.get(1)![3]!).toBeGreaterThan(m.held.get(3)![3]!);
+  });
+
+  it('claim chance grows with expected holdings and a chow needs the seat to the right', () => {
+    const m = holdingsModel(mk(), 0);
+    const pung = claimChance(m, 1, 3, false);
+    expect(pung).toBeGreaterThan(0);
+    expect(pung).toBeLessThan(1);
+    expect(claimChance(m, 1, 3, true)).toBeGreaterThanOrEqual(pung);
   });
 });

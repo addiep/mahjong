@@ -149,6 +149,18 @@ export interface AiTuning {
   outsWeight?: number;
   /** Suit choice: suit score plus this times the live tiles of that suit. */
   suitLiveWeight?: number;
+  // --- 2026-12-18 Expert AI holdings model (holdings.ts; off by default) ---
+  /** Defence: risk = this x holdings-model claim chance, replacing the read-confidence weight. Undefined = off. */
+  holdDefence?: number;
+  /** Holdings model: weight multiplier for an opponent who has already thrown that tile kind. */
+  holdDiscardedFactor?: number;
+  /** Pairs: lower the keep value of a pair by this x (1 - expected wall copies of that kind, capped at 1). */
+  pairDeadWeight?: number;
+  // --- 2026-12-18 live-tile claim rules (off by default) ---
+  /** Chow (while chowMode is 'never'): claim only if at most this many live tiles would finish the shape instead. */
+  chowLiveMax?: number;
+  /** Chow (while chowMode is 'never'): claim only if the chance of drawing a finishing tile before the wall runs out is at most this. */
+  chowDrawMax?: number;
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {
@@ -178,6 +190,7 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   // live winning draws (public counting only). +10.9 +/- 2.3 a hand over 6,000 hands; flat from weight 4 up.
   liveInfo:          'public',
   outsWeight:        8,
+  chowDrawMax:       0.25,
 };
 
 /** Build a tuning from partial overrides on top of the defaults. */

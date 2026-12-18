@@ -159,6 +159,37 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('public outs w 50', { liveInfo: 'public', outsWeight: 50 }),
     ],
   },
+  'expert': {
+    question: 'E1. Expert AI holdings model, each use against the current AI (which now has live-out counting).',
+    challengers: [
+      v('holdings defence gain 1', { holdDefence: 1 }),
+      v('holdings defence gain 2', { holdDefence: 2 }),
+      v('holdings defence gain 4', { holdDefence: 4 }),
+      v('pair dead weight 1', { pairDeadWeight: 1 }),
+      v('pair dead weight 3', { pairDeadWeight: 3 }),
+      v('defence 2 + pair 1', { holdDefence: 2, pairDeadWeight: 1 }),
+    ],
+  },
+  'chow-live': {
+    question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
+    challengers: [
+      v('chow if live outs <= 0', { chowLiveMax: 0 }),
+      v('chow if live outs <= 1', { chowLiveMax: 1 }),
+      v('chow if live outs <= 2', { chowLiveMax: 2 }),
+      v('chow if live outs <= 3', { chowLiveMax: 3 }),
+      v('chow if live outs <= 5', { chowLiveMax: 5 }),
+    ],
+  },
+  'chow-draw': {
+    question: 'C2. Chow only when the chance of drawing a finishing tile before the wall runs out is low, against the current AI (which never chows).',
+    challengers: [
+      v('chow if draw chance <= 10%', { chowDrawMax: 0.1 }),
+      v('chow if draw chance <= 25%', { chowDrawMax: 0.25 }),
+      v('chow if draw chance <= 40%', { chowDrawMax: 0.4 }),
+      v('chow if draw chance <= 60%', { chowDrawMax: 0.6 }),
+      v('chow if draw chance <= 80%', { chowDrawMax: 0.8 }),
+    ],
+  },
   'offence-vs-public': {
     question: 'O2. Value of the knowledge itself: each estimate played head-to-head against plain counting (public), same weights.',
     base: v('public, discard 0.4 + suit 0.3', { liveInfo: 'public', outsWeight: 0.4, suitLiveWeight: 0.3 }),

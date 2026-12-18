@@ -40,6 +40,8 @@ import { canPung, canKong, canChow } from '../claim-window.js';
 import { isWinningHand } from '../hand-evaluator.js';
 import { HandPlan } from './assessment.js';
 import { activeTuning } from './tuning.js';
+import { liveCounts } from './live-tiles.js';
+import { tileIndex } from './shanten.js';
 
 /** Green tiles for Imperial Jade: bamboo 2,3,4,6,8 and the Green Dragon. */
 function isGreen(t: Tile): boolean {
@@ -129,11 +131,15 @@ export function chowOptions(concealed: readonly Tile[], discard: Tile): Array<[T
  * claim a chow the hand already holds virtually.  Returns the chosen tile-id
  * pair, or null if no option is worth taking.
  */
-function pickChow(state: GameState, concealed: readonly Tile[], discard: Tile): [TileId, TileId] | null {
+function pickChow(state: GameState, seat: SeatIndex, concealed: readonly Tile[], discard: Tile): [TileId, TileId] | null {
   const options = chowOptions(concealed, discard);
   if (options.length === 0) return null;
-  const mode = activeTuning().chowMode;
-  if (mode === 'never') return null;
+  const T = activeTuning();
+  const mode = T.chowMode;
+  // 2026-12-18: with chowLiveMax set, a chow is taken (through the usual guards) only when the
+  // shape it uses is hard to finish by drawing: few live tiles would complete it.
+  const liveRule = mode === 'never' && (T.chowLiveMax !== undefined || T.chowDrawMax !== undefined);
+  if (mode === 'never' && !liveRule) return null;
   if (mode === 'always') return options[0]!;
 
   const counts = new Map<string, number>();
@@ -159,8 +165,38 @@ function pickChow(state: GameState, concealed: readonly Tile[], discard: Tile): 
       return held >= 2 && visibleElsewhere(state, tile) === 0;
     });
 
-  const safe = options.find(o => !breaksGoodPair(o));
-  return safe ?? null;
+  const safeOptions = options.filter(o => !breaksGoodPair(o));
+  if (!liveRule) return safeOptions[0] ?? null;
+
+  // Live tiles that would finish a run from this pair of held tiles (the discard's own kind included).
+  const live = liveCounts(state, seat, 'public');
+  const d = discard as SuitedTile;
+  const outsFor = (pair: [TileId, TileId]): number => {
+    const vals = pair.map(id => (concealed.find(t => t.id === id) as SuitedTile).value).sort((a, b) => a - b);
+    const lo = vals[0]!; const hi = vals[1]!;
+    const kinds = hi - lo === 1 ? [lo - 1, hi + 1] : [lo + 1];
+    let n = 0;
+    for (const v of kinds) {
+      if (v < 1 || v > 9) continue;
+      n += live[tileIndex({ ...d, value: v } as SuitedTile)] ?? 0;
+    }
+    return n;
+  };
+  let best: [TileId, TileId] | null = null;
+  let bestOuts = Infinity;
+  for (const o of safeOptions) {
+    const n = outsFor(o);
+    if (n < bestOuts) { bestOuts = n; best = o; }
+  }
+  if (best === null) return null;
+  if (T.chowDrawMax !== undefined) {
+    // Chance of drawing a finishing tile before the wall runs out (about a quarter of the live wall is mine).
+    const unseen = live.reduce((a, b) => a + b, 0);
+    const draws = Math.floor(state.wall.live.length / 4);
+    const p = unseen > 0 ? 1 - Math.pow(1 - Math.min(1, bestOuts / unseen), draws) : 0;
+    return p <= T.chowDrawMax ? best : null;
+  }
+  return bestOuts <= T.chowLiveMax! ? best : null;
 }
 
 /**
@@ -221,7 +257,7 @@ export function chooseClaimDecision(state: GameState, seat: SeatIndex, plan: Han
   const count = state.config.playerCount;
   const rightSeat = ((state.currentSeat + 1) % count) as SeatIndex;
   if (seat === rightSeat && canChow(concealed, discard) && fitsForMeld(discard, plan)) {
-    const chow = pickChow(state, concealed, discard);
+    const chow = pickChow(state, seat, concealed, discard);
     if (chow) return { type: 'chow', chowTiles: chow };
   }
 

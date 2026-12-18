@@ -36,6 +36,7 @@ import { HandPlan } from './assessment.js';
 import { activeTuning, activeKeep } from './tuning.js';
 import { inferTable, Confidence, Closeness, TableInference } from '../inference.js';
 import { liveCounts } from './live-tiles.js';
+import { holdingsModel, claimChance, HoldingsModel } from './holdings.js';
 import { standardUsable, countVector, suitBase, TILE_INDEX_COUNT, tileIndex } from './shanten.js';
 
 // --- Keep-values (higher = more useful = keep; lowest is discarded) -----
@@ -245,7 +246,7 @@ function clamp(v: number, lo: number, hi: number): number {
  * it and this falls back to computing its own, exactly as before.
  */
 export function defensivePenalty(
-  state: GameState, seat: SeatIndex, tile: Tile, table?: TableInference,
+  state: GameState, seat: SeatIndex, tile: Tile, table?: TableInference, holdings?: HoldingsModel,
 ): number {
   if (!isSuited(tile) && !isHonour(tile)) return 0; // bonus tiles: never a claim risk
 
@@ -270,7 +271,10 @@ export function defensivePenalty(
     if (alreadyDiscarded) continue;
 
     let riskWeight: number;
-    if (isHonour(tile)) {
+    if (T.holdDefence && holdings) {
+      // Expert: chance this opponent holds what it takes to claim the tile, from the holdings model.
+      riskWeight = Math.min(1, T.holdDefence * claimChance(holdings, opp.seat, tileIndex(tile), opp.seat === nextSeat));
+    } else if (isHonour(tile)) {
       const honourGuess = opp.topGuesses.find(g => g.kind === 'honours');
       riskWeight = honourGuess
         ? Math.max(T.baseHonourRisk, CONFIDENCE_WEIGHT[honourGuess.confidence])
@@ -321,6 +325,8 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   // Computed once per discard decision, not once per candidate tile -- see
   // defensivePenalty's docstring (review finding 13).
   const table = inferTable(state);
+  const T1 = activeTuning();
+  const holdings = (T1.holdDefence || T1.pairDeadWeight) ? holdingsModel(state, seat, table, T1.holdDiscardedFactor ?? 0.4) : undefined;
   let bestId  = hand[0]!.id;
   let bestVal = Number.POSITIVE_INFINITY;
   let bestDrawn = false;
@@ -341,7 +347,11 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   }
 
   for (const t of hand) {
-    let v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table) + seenDragonBonus(state, t, hand);
+    let v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table, holdings) + seenDragonBonus(state, t, hand);
+    if (holdings && T1.pairDeadWeight && !plan.special && hand.filter(x => tileKey(x) === tileKey(t)).length === 2) {
+      // A pair whose third copy is unlikely to reach us is worth less as a pung start.
+      v -= T1.pairDeadWeight * (1 - Math.min(1, holdings.wall[tileIndex(t)] ?? 0));
+    }
     if (live) {
       // Live outs only separate discards that leave the hand equally well shaped.
       const r = outsInfo.get(tileKey(t) as string)!;
