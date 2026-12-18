@@ -102,7 +102,10 @@ export interface HandScorePayload {
   readonly hands:          readonly PlayerHandPayload[];
   /** Winner's full hand for display; null on a draw. */
   readonly winnerHand:     WinnerHandPayload | null;
-  /** Authoritative running totals, one per seat, accumulated for the whole session. */
+  /**
+   * Authoritative running totals for the hand just played, one per seat of THAT hand
+   * (`hands[seat].name` says whose). Seats rotate between hands, so match by name, not seat number.
+   */
   readonly runningTotals:  readonly number[];
   /**
    * Todo F: who paid whom this hand, and each seat's net delta.

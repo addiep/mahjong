@@ -137,7 +137,7 @@ export function App() {
             onClaimIntent={online.handleOnlineClaimIntent}
             onClaimCancel={online.handleOnlineClaimCancel}
             drawnTileId={onlineDrawnTileId}
-            scores={online.onlineRunningTotals}
+            scores={onlineState.players.map(p => online.onlineTotalsByName[p.name] as number)}
             compact={compact}
             knitView={knitView}
             onKnitViewChange={setKnitView}
@@ -157,9 +157,9 @@ export function App() {
             viewerSeat={localSeat as SeatIndex}
             winnerHand={online.onlineHandScore.winnerHand}
             settlement={online.onlineHandScore.settlement}
-            runningTotals={onlineState.players.map((p, i) => ({
+            runningTotals={onlineState.players.map(p => ({
               name:  p.name,
-              total: online.onlineRunningTotals[i] ?? 0,
+              total: online.onlineTotalsByName[p.name] ?? 0,
             }))}
             onNewHand={isCreator ? online.handleOnlineNewHand : () => {}}
           />

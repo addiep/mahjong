@@ -934,7 +934,10 @@ export async function startGameSession(
   // immediately go negative -- pool mode is unaffected (it starts at 0, as
   // before, since each seat only ever banks its own hand score there).
   const startingStake = handConfig.payingSystem === 'traditional' ? TRADITIONAL_STARTING_STAKE : 0;
-  const runningTotals: number[] = [startingStake, startingStake, startingStake, startingStake];
+  // Kept per player (identity), NOT per seat: seats rotate between hands, so a total held by seat
+  // number would move to a different player at the next deal. computeHandScore works on a
+  // seat-ordered copy for the hand just played and the result is written back by identity.
+  const totalsByIdentity: number[] = [startingStake, startingStake, startingStake, startingStake];
 
   // Track the most recent state so reconnectors receive it immediately.
   let lastKnownState: GameState | null = null;
@@ -1099,9 +1102,11 @@ export async function startGameSession(
 
       // Score the hand server-side from the raw, unfiltered finalState (every
       // player's real concealed tiles), and send the identical payload to
-      // every connected client -- this is the Finding 3 fix. `runningTotals`
-      // is mutated in place, so it stays correct across the whole session.
-      const scorePayload = computeHandScore(finalState, runningTotals);
+      // every connected client -- this is the Finding 3 fix. Totals are kept per player
+      // (`totalsByIdentity`), so they stay with the right player as seats rotate.
+      const seatTotals = seatAssignment.map(identity => totalsByIdentity[identity] ?? startingStake);
+      const scorePayload = computeHandScore(finalState, seatTotals);
+      seatAssignment.forEach((identity, seat) => { totalsByIdentity[identity] = seatTotals[seat] ?? startingStake; });
       lastScorePayload = scorePayload;
       for (const socket of humanSockets.values()) {
         socket.emit('hand_score', scorePayload);

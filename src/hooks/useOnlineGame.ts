@@ -44,7 +44,8 @@ export function useOnlineGame(
   // Online game state received from the server (filtered per seat).
   const [onlineState, setOnlineState] = useState<GameState | null>(null);
   const [onlineHandScore, setOnlineHandScore] = useState<HandScoreInfo | null>(null);
-  const [onlineRunningTotals, setOnlineRunningTotals] = useState<number[]>([0, 0, 0, 0]);
+  // Session totals by player name: seats rotate between hands, so a seat number is not a player.
+  const [onlineTotalsByName, setOnlineTotalsByName] = useState<Record<string, number>>({});
   // True while the socket is connected mid-game; false while reconnecting (Module 3.4).
   const [onlineConnected, setOnlineConnected] = useState(true);
   // Testing/debug aid (2026-07-09): ask the server to include every seat's
@@ -140,7 +141,9 @@ export function useOnlineGame(
         // concealed tiles, so only it can work out the loser-to-loser leg).
         settlement:   payload.settlement,
       });
-      setOnlineRunningTotals([...payload.runningTotals]);
+      const byName: Record<string, number> = {};
+      payload.hands.forEach(h => { byName[h.name] = payload.runningTotals[h.seat] ?? 0; });
+      setOnlineTotalsByName(byName);
     });
 
     // The first state of a game can arrive before these listeners exist.
@@ -222,7 +225,7 @@ export function useOnlineGame(
     setOnlineGameInfo,
     onlineState,
     onlineHandScore,
-    onlineRunningTotals,
+    onlineTotalsByName,
     onlineConnected,
     onlineRevealAll,
     handleOnlineDiscard,
