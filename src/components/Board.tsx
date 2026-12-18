@@ -35,7 +35,7 @@
 import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import type {
   GameState, PlayerState, SeatIndex, Wind, DeclaredMeld, TileId, ClaimDecision,
-  TableInference, KnitMode,
+  KnitMode,
 } from '@mahjong/engine';
 import {
   STACKS_PER_WALL, dealtTo, diceTotal, wallSeatFor, wallStart, wallView,
@@ -49,7 +49,6 @@ import { ActionBar } from './ActionBar';
 import { HandReach } from './HandReach';
 import { TripHands } from './TripHands';
 import { useClaimHand } from '../hooks/useClaimHand';
-import { InferencePanel } from './InferencePanel';
 import styles from './Board.module.css';
 
 type SeatPosition = 'bottom' | 'right' | 'top' | 'left';
@@ -80,7 +79,6 @@ export interface BoardProps {
   /** Running totals from App -- indexed by seat number. Used instead of player.score. */
   readonly scores?: readonly number[] | undefined;
   /** Module 5.2 opponent-modelling read-out, shown beneath the scoreboard. */
-  readonly inference?: TableInference | undefined;
   readonly onClaimIntent?: (() => void) | undefined;
   readonly onClaimCancel?: (() => void) | undefined;
   /** The local player presses "Throw dice". */
@@ -90,6 +88,16 @@ export interface BoardProps {
   /** The K / C grouping of the local hand, held by App so it lasts across deals. */
   readonly knitView?: KnitMode | null | undefined;
   readonly onKnitViewChange?: ((view: KnitMode | null) => void) | undefined;
+}
+
+/**
+ * Whose turn it looks like. The game's current seat only moves once the drawn tile is in hand, but
+ * the next player's hand starts reaching for it as soon as the discard is down, so the outline
+ * follows the reaching hand.
+ */
+function turnSeat(state: GameState): SeatIndex {
+  const r = state.reach;
+  return r && state.phase !== 'HAND_OVER' ? r.seat : state.currentSeat;
 }
 
 export function Board({
@@ -108,7 +116,6 @@ export function Board({
   drawnTileId,
   lastEvents,
   scores,
-  inference,
   onThrowDice,
   compact = false,
   knitView,
@@ -141,7 +148,7 @@ export function Board({
         player={player}
         position={position}
         pending={opening ? pendingHand(state, player, deal) : undefined}
-        isCurrent={opening ? player.seat === opening.thrower && !deal : player.seat === currentSeat}
+        isCurrent={opening ? player.seat === opening.thrower && !deal : player.seat === turnSeat(state)}
         faceDown={!revealAll && player.seat !== base}
         interactive={isInteractive}
         isDiscarding={isDiscarding}
@@ -176,8 +183,6 @@ export function Board({
         handNumber={state.handNumber}
         lastEvents={lastEvents}
         scores={scores}
-        inference={inference}
-        currentSeat={state.currentSeat}
       />
 
       <div className={styles.slotTop}>{renderSeat('top')}</div>
@@ -448,7 +453,7 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
   const poolRef = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(poolRef);
   const grid = discardGrid(w, h, discardPool.length, compact);
-  const current = state.players.find((p) => p.seat === (opening?.thrower ?? state.currentSeat));
+  const current = state.players.find((p) => p.seat === (opening?.thrower ?? turnSeat(state)));
 
   // Screen side (0 top, 1 right, 2 bottom, 3 left) East's wall is on.
   const eastSide = (2 - ((0 - base + 4) % 4) + 4) % 4;
@@ -515,15 +520,13 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
 // --- Score sidebar -----
 
 function ScoreSidebar({
-  players, prevailingWind, handNumber, lastEvents, scores, inference, currentSeat,
+  players, prevailingWind, handNumber, lastEvents, scores,
 }: {
   players: readonly PlayerState[];
   prevailingWind: Wind;
   handNumber: number;
   lastEvents?: readonly string[] | undefined;
   scores?: readonly number[] | undefined;
-  inference?: TableInference | undefined;
-  currentSeat: SeatIndex;
 }) {
   return (
     <aside className={styles.scorePanel}>
@@ -543,9 +546,6 @@ function ScoreSidebar({
         <div className={styles.lastEvent}>
           {lastEvents.map((e, i) => <div key={i}>{e}</div>)}
         </div>
-      )}
-      {inference && (
-        <InferencePanel inference={inference} currentSeat={currentSeat} />
       )}
     </aside>
   );

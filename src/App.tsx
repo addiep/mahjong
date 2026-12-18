@@ -9,7 +9,7 @@ import { Board } from './components/Board';
 import { ScorePanel } from './components/ScorePanel';
 import { OnlineLobby } from './components/OnlineLobby';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { inferTable, isWinningHand, isBarred, type KnitMode, type SeatIndex } from '@mahjong/engine';
+import { isWinningHand, isBarred, type KnitMode, type SeatIndex } from '@mahjong/engine';
 import { SEAT_NAMES, getAddKongOptions, getConcealedKongOptions } from './lib/game-helpers';
 import { useEventLog } from './hooks/useEventLog';
 import { useOnlineGame } from './hooks/useOnlineGame';
@@ -23,9 +23,8 @@ export function App() {
   const [speakEvents, setSpeakEvents] = useState(false);
   const { events, logEvent, clearEvents } = useEventLog(speakEvents);
   const online = useOnlineGame(logEvent, clearEvents);
-  // Small windows get a tighter table, with the guesses panel hidden unless asked for.
+  // Small windows get a tighter table.
   const compact = useCompactLayout();
-  const [showGuesses, setShowGuesses] = useState(false);
   // K / C grouping of your hand; stays on from one deal to the next.
   const [knitView, setKnitView] = useState<KnitMode | null>(null);
 
@@ -116,16 +115,6 @@ export function App() {
             />
             Reveal all hands
           </label>
-          {compact && (
-            <label>
-              <input
-                type="checkbox"
-                checked={showGuesses}
-                onChange={e => setShowGuesses(e.target.checked)}
-              />
-              Show guesses
-            </label>
-          )}
         </div>
       </div>
 
@@ -152,7 +141,6 @@ export function App() {
             compact={compact}
             knitView={knitView}
             onKnitViewChange={setKnitView}
-            inference={!compact || showGuesses ? inferTable(onlineState) : undefined}
             onThrowDice={online.handleOnlineThrowDice}
             lastEvents={events}
           />
