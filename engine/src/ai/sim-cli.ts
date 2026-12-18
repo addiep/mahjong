@@ -132,6 +132,41 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('East defence scale 0.5', { eastDangerScale: 0.5 }),
     ],
       },
+  'offence-ceiling': {
+    question: 'O1. Offence ceiling: does knowing which tiles are still live help what I keep and what I collect? public = plain counting, model = counting plus opponent reads, oracle = real wall (cheating). Each challenger plays against the current AI.',
+    challengers: [
+      v('discard: public live count, w 0.4', { liveInfo: 'public', outsWeight: 0.4 }),
+      v('discard: model live count, w 0.4', { liveInfo: 'model', outsWeight: 0.4 }),
+      v('discard: ORACLE live count, w 0.4', { liveInfo: 'oracle', outsWeight: 0.4 }),
+      v('discard: ORACLE live count, w 1', { liveInfo: 'oracle', outsWeight: 1 }),
+      v('suit: public live count, w 0.3', { liveInfo: 'public', suitLiveWeight: 0.3 }),
+      v('suit: model live count, w 0.3', { liveInfo: 'model', suitLiveWeight: 0.3 }),
+      v('suit: ORACLE live count, w 0.3', { liveInfo: 'oracle', suitLiveWeight: 0.3 }),
+      v('both: model, discard 0.4 + suit 0.3', { liveInfo: 'model', outsWeight: 0.4, suitLiveWeight: 0.3 }),
+      v('both: ORACLE, discard 0.4 + suit 0.3', { liveInfo: 'oracle', outsWeight: 0.4, suitLiveWeight: 0.3 }),
+    ],
+  },
+  'outs-weight': {
+    question: 'O3. Tune the public live-out weight for discards (no suit term).',
+    challengers: [
+      v('public outs w 0.2', { liveInfo: 'public', outsWeight: 0.2 }),
+      v('public outs w 0.4', { liveInfo: 'public', outsWeight: 0.4 }),
+      v('public outs w 1', { liveInfo: 'public', outsWeight: 1 }),
+      v('public outs w 2', { liveInfo: 'public', outsWeight: 2 }),
+      v('public outs w 4', { liveInfo: 'public', outsWeight: 4 }),
+      v('public outs w 8', { liveInfo: 'public', outsWeight: 8 }),
+      v('public outs w 16', { liveInfo: 'public', outsWeight: 16 }),
+      v('public outs w 50', { liveInfo: 'public', outsWeight: 50 }),
+    ],
+  },
+  'offence-vs-public': {
+    question: 'O2. Value of the knowledge itself: each estimate played head-to-head against plain counting (public), same weights.',
+    base: v('public, discard 0.4 + suit 0.3', { liveInfo: 'public', outsWeight: 0.4, suitLiveWeight: 0.3 }),
+    challengers: [
+      v('model v public (both)', { liveInfo: 'model', outsWeight: 0.4, suitLiveWeight: 0.3 }),
+      v('ORACLE v public (both)', { liveInfo: 'oracle', outsWeight: 0.4, suitLiveWeight: 0.3 }),
+    ],
+  },
   'specials': {
     question: 'Q6b. How eager should I be for special hands (incl. knitting/crocheting with --knit)?',
     challengers: [

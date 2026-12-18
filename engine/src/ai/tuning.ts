@@ -141,6 +141,14 @@ export interface AiTuning {
   kongLateTurns?: number;
   /** Defence scale used when this seat is East (dealer pays and collects double). */
   eastDangerScale?: number;
+
+  // --- 2026-12-18 offence-ceiling experiment (off by default; live-tiles.ts) ---
+  /** How live-tile counts are estimated: 'public', 'model' or 'oracle' (cheating). Undefined = off. */
+  liveInfo?: 'public' | 'model' | 'oracle';
+  /** Discard choice: keep-value minus this times the live winning-draw count of the hand left after the discard. */
+  outsWeight?: number;
+  /** Suit choice: suit score plus this times the live tiles of that suit. */
+  suitLiveWeight?: number;
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {
@@ -166,6 +174,10 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   minGlobalScale:    0.2,
   dragonSeenBonus:   0,
   chowMode:          'never',   // scored more over 40,000 hands than chowing when it fits
+  // 2026-12-18: among discards that leave the hand equally close to winning, prefer the one with more
+  // live winning draws (public counting only). +10.9 +/- 2.3 a hand over 6,000 hands; flat from weight 4 up.
+  liveInfo:          'public',
+  outsWeight:        8,
 };
 
 /** Build a tuning from partial overrides on top of the defaults. */

@@ -120,7 +120,10 @@ describe('keepValue / chooseDiscardTile', () => {
     const plan = cleanPlan('bamboo', 'east');
     const concealed = [bam(2), bam(3), dragon('red'), wind('south')]; // south is not the seat wind
     const st = makeState([player(0, concealed), player(1, []), player(2, []), player(3, [])]);
-    expect(chooseDiscardTile(st, 0, plan)).toBe(wind('south').id);
+    // keep-value ordering only: the live-out tie-break (2026-12-18) is off here
+    withTuning(makeTuning({ outsWeight: undefined, liveInfo: undefined }), () => {
+      expect(chooseDiscardTile(st, 0, plan)).toBe(wind('south').id);
+    });
   });
 
   it('keeps the AI own wind like a dragon', () => {

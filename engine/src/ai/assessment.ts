@@ -26,6 +26,7 @@ import {
   TargetAssessment, scanTargets, buildScanContext, targetSpecByName,
 } from './targets.js';
 import { activeTuning } from './tuning.js';
+import { liveCounts } from './live-tiles.js';
 
 export type AiMode = 'clean' | 'dirty';
 
@@ -314,10 +315,20 @@ export function assessHand(
   const unpopularBonus = (suit: Suit) =>
     (popular.has(suit) ? 0 : tuning.suitWeights.unpopular) - tuning.crowdPenalty * crowd[suit];
 
+  // Offence-ceiling experiment: favour the suit with more live tiles still to come.
+  const live = tuning.liveInfo && tuning.suitLiveWeight ? liveCounts(state, seat, tuning.liveInfo, inference) : null;
+  const liveBonus = (suit: Suit): number => {
+    if (!live) return 0;
+    const base = SUITS.indexOf(suit) * 9;
+    let n = 0;
+    for (let i = base; i < base + 9; i++) n += live[i] ?? 0;
+    return tuning.suitLiveWeight! * n;
+  };
+
   const suitScores: Record<Suit, number> = {
-    bamboo:     scoreSuit(stats.bamboo)     + (stats.bamboo.count     > 0 ? unpopularBonus('bamboo')     : 0),
-    characters: scoreSuit(stats.characters) + (stats.characters.count > 0 ? unpopularBonus('characters') : 0),
-    circles:    scoreSuit(stats.circles)    + (stats.circles.count    > 0 ? unpopularBonus('circles')    : 0),
+    bamboo:     scoreSuit(stats.bamboo)     + (stats.bamboo.count     > 0 ? unpopularBonus('bamboo')     + liveBonus('bamboo')     : 0),
+    characters: scoreSuit(stats.characters) + (stats.characters.count > 0 ? unpopularBonus('characters') + liveBonus('characters') : 0),
+    circles:    scoreSuit(stats.circles)    + (stats.circles.count    > 0 ? unpopularBonus('circles')    + liveBonus('circles')    : 0),
   };
 
   // Target suit = highest score among suits we actually hold/meld.

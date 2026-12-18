@@ -35,6 +35,8 @@ import { GameState, SeatIndex } from '../game-state.js';
 import { HandPlan } from './assessment.js';
 import { activeTuning, activeKeep } from './tuning.js';
 import { inferTable, Confidence, Closeness, TableInference } from '../inference.js';
+import { liveCounts } from './live-tiles.js';
+import { standardUsable, countVector, suitBase, TILE_INDEX_COUNT, tileIndex } from './shanten.js';
 
 // --- Keep-values (higher = more useful = keep; lowest is discarded) -----
 //
@@ -323,8 +325,28 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   let bestVal = Number.POSITIVE_INFINITY;
   let bestDrawn = false;
 
+  const T0 = activeTuning();
+  const live = T0.liveInfo && T0.outsWeight && !plan.special ? liveCounts(state, seat, T0.liveInfo, table) : null;
+  // Per distinct tile kind: structure left after discarding it, and live improving draws.
+  const outsInfo = new Map<string, { usable: number; outs: number }>();
+  let uMax = -1;
+  if (live) {
+    for (const t of hand) {
+      const k = tileKey(t) as string;
+      if (outsInfo.has(k)) continue;
+      const r = outsAfterDiscard(state, seat, plan, hand, t, live);
+      outsInfo.set(k, r);
+      if (r.usable > uMax) uMax = r.usable;
+    }
+  }
+
   for (const t of hand) {
-    const v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table) + seenDragonBonus(state, t, hand);
+    let v = keepValue(t, plan, hand) + defensivePenalty(state, seat, t, table) + seenDragonBonus(state, t, hand);
+    if (live) {
+      // Live outs only separate discards that leave the hand equally well shaped.
+      const r = outsInfo.get(tileKey(t) as string)!;
+      if (r.usable === uMax) v -= T0.outsWeight! * r.outs;
+    }
     const isDrawn = justDrawn !== undefined && t.id === justDrawn;
     if (
       v < bestVal ||
@@ -337,4 +359,34 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
     }
   }
   return bestId;
+}
+
+/**
+ * Offence-ceiling experiment: how many live tiles would improve the hand left after discarding
+ * `tile`, by the best-carving measure (`standardUsable`). Counts each live copy of a tile kind
+ * that raises the usable count.
+ */
+function outsAfterDiscard(state: GameState, seat: SeatIndex, plan: HandPlan, hand: readonly Tile[], tile: Tile, live: readonly number[]): { usable: number; outs: number } {
+  const rest = hand.filter(t => t.id !== tile.id);
+  const counts = countVector(rest);
+  const base0 = plan.mode === 'clean' && plan.targetSuit ? suitBase(plan.targetSuit) : -1;
+  const allowed = base0 < 0 ? () => true : (i: number) => (i >= base0 && i < base0 + 9) || i >= 27;
+  const opts = { setsNeeded: 4 - state.players[seat]!.melds.length, allowChow: true, needPair: true, allowed };
+  const base = standardUsable(counts, opts);
+  let outs = 0;
+  for (let i = 0; i < TILE_INDEX_COUNT; i++) {
+    const l = live[i] ?? 0;
+    if (l <= 0 || !allowed(i)) continue;
+    // Only kinds that touch what we hold can help.
+    let near = (counts[i] ?? 0) > 0;
+    if (!near && i < 27) {
+      const off = i % 9;
+      for (let d = -2; d <= 2 && !near; d++) { const j = off + d; if (d !== 0 && j >= 0 && j < 9 && (counts[i + d] ?? 0) > 0) near = true; }
+    }
+    if (!near) continue;
+    counts[i] = (counts[i] ?? 0) + 1;
+    if (standardUsable(counts, opts) > base) outs += l;
+    counts[i] = (counts[i] ?? 0) - 1;
+  }
+  return { usable: base, outs };
 }
