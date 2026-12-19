@@ -190,6 +190,14 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('chow if draw chance <= 80%', { chowDrawMax: 0.8 }),
     ],
   },
+  'reads-fix': {
+    question: 'R1. Opponent reads: stop the clean-hand bonus once the opponent keeps discarding the suit they melded, against the current AI.',
+    challengers: [
+      v('clean bonus only if <=1 discards of the suit', { cleanMaxDiscards: 1 }),
+      v('clean bonus only if <=2 discards of the suit', { cleanMaxDiscards: 2 }),
+      v('clean bonus only if <=3 discards of the suit', { cleanMaxDiscards: 3 }),
+    ],
+  },
   'offence-vs-public': {
     question: 'O2. Value of the knowledge itself: each estimate played head-to-head against plain counting (public), same weights.',
     base: v('public, discard 0.4 + suit 0.3', { liveInfo: 'public', outsWeight: 0.4, suitLiveWeight: 0.3 }),

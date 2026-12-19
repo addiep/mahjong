@@ -161,6 +161,8 @@ export interface AiTuning {
   chowLiveMax?: number;
   /** Chow (while chowMode is 'never'): claim only if the chance of drawing a finishing tile before the wall runs out is at most this. */
   chowDrawMax?: number;
+  /** Table reads: the clean-hand bonus for a melded suit applies only while the opponent has thrown at most this many of that suit (unset = no limit, the old behaviour). */
+  cleanMaxDiscards?: number;
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {

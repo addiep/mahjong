@@ -23,6 +23,7 @@ import {
 import {
   GameState, PlayerState, SeatIndex, DiscardLogEntry,
 } from './game-state.js';
+import { activeTuning } from './ai/tuning.js';
 
 // --- Output types -----
 
@@ -212,8 +213,11 @@ function inferOne(
   const totalSuitedDiscards = SUIT_LIST.reduce((n, s) => n + suitDiscards[s], 0);
 
   // -- Clean-hand boost: melding a suit and then shedding it = comfortable in it --
+  // 2026-12-18: calibration showed a melded suit that was also discarded 3+ times read 'medium' and was
+  // right only about a third of the time (chance); the boost now needs the discards to stay few.
+  const cleanCap = activeTuning().cleanMaxDiscards ?? Infinity;
   for (const s of meldedSuits) {
-    if (suitDiscards[s] > 0) tally[s] += W.cleanBoost;
+    if (suitDiscards[s] > 0 && suitDiscards[s] <= cleanCap) tally[s] += W.cleanBoost;
   }
 
   // -- Kept-suit lean: once a player has shed a few suited tiles, the suits they

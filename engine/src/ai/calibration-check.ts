@@ -43,6 +43,7 @@ function addH(key: string, exp: number, act: number) {
 interface Snap {
   opp: number; stage: Stage; level: string; melds: number;
   topKind: string | null; topConf: string | null;
+  meldsTop: number; discTop: number; discOther: number; topScore: number;
 }
 interface Event { opp: number; type: string; label: string; stage: Stage }
 let snaps: Snap[] = [];
@@ -81,7 +82,12 @@ class Probe implements PlayerController {
     for (const o of opps) {
       const inf = table.players.find(p => p.seat === o.seat)!;
       const top = inf.topGuesses[0];
-      snaps.push({ opp: o.seat, stage, level: inf.closeness.level, melds: o.melds.length, topKind: top?.kind ?? null, topConf: top?.confidence ?? null });
+      const mineAll = log.filter(e => e.seat === o.seat);
+      const tk = top?.kind;
+      const meldsTop = o.melds.filter(m => { const t0 = m.tiles[0]; return t0 && isSuited(t0) && t0.suit === tk; }).length;
+      const discTop = mineAll.filter(e => isSuited(e.tile) && e.tile.suit === tk).length;
+      const discOther = mineAll.filter(e => isSuited(e.tile) && e.tile.suit !== tk).length;
+      snaps.push({ opp: o.seat, stage, level: inf.closeness.level, melds: o.melds.length, topKind: top?.kind ?? null, topConf: top?.confidence ?? null, meldsTop, discTop, discOther, topScore: top?.score ?? 0 });
 
       // A. holdings, every kind
       const held = new Map<TileKey, number>();
@@ -164,6 +170,7 @@ for (let k = 0; k < hands; k++) {
       const f = fin[s.opp]!;
       addT(`C1 top guess suit, conf ${s.topConf}: final main suit is that suit|${s.stage}`, f.suit === s.topKind);
       addT(`C1 top guess suit, conf ${s.topConf}: final hand >=70% that suit|${s.stage}`, f.suit === s.topKind && f.share >= 0.7);
+      if (s.topConf === 'medium') addT(`D medium: score ${s.topScore}, melds in suit ${s.meldsTop}, discards of suit ${Math.min(s.discTop, 4)}, of others ${Math.min(s.discOther, 6)}|main`, f.suit === s.topKind);
     }
   }
   // C2 / C3 events
@@ -227,5 +234,13 @@ P('|---|---|---|---|');
 for (const [k, c] of [...tally.entries()].filter(([k]) => k.startsWith('C')).sort()) {
   const [name, stage] = k.split('|');
   P(`| ${name} | ${stage ?? ''} | ${pct(c.hit / c.n)} | ${c.n} |`);
+}
+P('');
+P('## D. Medium top-guess suit reads: how often the final main suit matches, by cause');
+P('');
+P('| case | right | n |');
+P('|---|---|---|');
+for (const [k, c] of [...tally.entries()].filter(([k]) => k.startsWith('D ')).sort((a, b) => b[1].n - a[1].n)) {
+  P(`| ${k.slice(2).split('|')[0]} | ${pct(c.hit / c.n)} | ${c.n} |`);
 }
 console.log(out.join('\n'));
