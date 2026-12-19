@@ -734,6 +734,11 @@ export async function startGameSession(
   const fallbackControllers = new Map<number, FallbackController>();
   const humanSockets        = new Map<number, TypedSocket>();
 
+  // Removers for the listeners attached below, by identity. Run when the
+  // identity reconnects (so they do not pile up) and when the session ends
+  // (so a finished session's handlers cannot answer later events).
+  const openingListenerRemovers = new Map<number, Array<() => void>>();
+
   // Re-sync a client that sent an illegal action with a fresh snapshot, so it
   // corrects its local state instead of the bad action being dispatched.
   // `seat` here is always the physical seat GameRunner called the controller
@@ -773,10 +778,6 @@ export async function startGameSession(
   // Set while the server waits for a human to press "Throw dice".
   let pendingThrow: { identity: number; done: () => void } | null = null;
 
-  // Removers for the listeners attached below, by identity. Run when the
-  // identity reconnects (so they do not pile up) and when the session ends
-  // (so a finished session's handlers cannot answer later events).
-  const openingListenerRemovers = new Map<number, Array<() => void>>();
   function detachOpeningListeners(identity: number): void {
     for (const remove of openingListenerRemovers.get(identity) ?? []) remove();
     openingListenerRemovers.delete(identity);
