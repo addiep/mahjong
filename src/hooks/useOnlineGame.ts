@@ -93,7 +93,9 @@ export function useOnlineGame(
     // different physical seat. Update just seat/isCreator in place so the
     // Board keeps rendering the right seat at the bottom.
     socket.on('game_start', ({ seat, isCreator }) => {
-      setOnlineGameInfo(info => info ? { ...info, seat, isCreator } : info);
+      // Keep the same object when nothing changed, so nothing re-renders.
+      setOnlineGameInfo(info =>
+        !info || (info.seat === seat && info.isCreator === isCreator) ? info : { ...info, seat, isCreator });
     });
 
     // When the socket drops, show the reconnecting banner.
@@ -151,8 +153,11 @@ export function useOnlineGame(
       socket.off('connect');
       socket.off('hand_score');
     };
+  // Keyed on the socket only: a seat or creator change (every game_start) must
+  // not reinstall the listeners or ask for another snapshot. None of the
+  // handlers above read seat or isCreator.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onlineGameInfo]);
+  }, [onlineGameInfo?.socket]);
 
   // -- Action handlers -----
   // Only ever invoked while a game is running, i.e. when onlineGameInfo (and
