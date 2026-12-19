@@ -773,23 +773,40 @@ export async function startGameSession(
   // Set while the server waits for a human to press "Throw dice".
   let pendingThrow: { identity: number; done: () => void } | null = null;
 
+  // Removers for the listeners attached below, by identity. Run when the
+  // identity reconnects (so they do not pile up) and when the session ends
+  // (so a finished session's handlers cannot answer later events).
+  const openingListenerRemovers = new Map<number, Array<() => void>>();
+  function detachOpeningListeners(identity: number): void {
+    for (const remove of openingListenerRemovers.get(identity) ?? []) remove();
+    openingListenerRemovers.delete(identity);
+  }
+
   // Per-socket listeners needed by the opening; re-attached on reconnect.
   function attachOpeningListeners(socket: TypedSocket, identity: number): void {
+    detachOpeningListeners(identity);
     socket.removeAllListeners('throw_dice');
     socket.removeAllListeners('request_state');
     const release = () => {
       if (pendingThrow?.identity === identity) pendingThrow.done();
     };
-    socket.on('throw_dice', release);
     // A thrower who drops out has the dice thrown for them.
-    socket.on('disconnect', () => {
+    const onDisconnect = () => {
       if (humanSockets.get(identity) === socket) release();
-    });
-    socket.on('request_state', () => {
+    };
+    const onRequestState = () => {
       if (!lastKnownState) return;
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
       socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat));
-    });
+    };
+    socket.on('throw_dice', release);
+    socket.on('disconnect', onDisconnect);
+    socket.on('request_state', onRequestState);
+    openingListenerRemovers.set(identity, [
+      () => socket.off('throw_dice', release),
+      () => socket.off('disconnect', onDisconnect),
+      () => socket.off('request_state', onRequestState),
+    ]);
   }
 
   const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -866,7 +883,7 @@ export async function startGameSession(
   /** Send a one-line event description to every connected human socket. */
   function emitEvent(message: string): void {
     for (const socket of humanSockets.values()) {
-      socket.emit('game_event', message);
+      if (socket.connected) socket.emit('game_event', message);
     }
   }
 
@@ -886,6 +903,8 @@ export async function startGameSession(
     for (const message of computeEvents(prevEventState, state)) emitEvent(message);
     prevEventState = state;
     for (const [identity, socket] of humanSockets) {
+      // A dropped player is sent the latest state when they reconnect.
+      if (!socket.connected) continue;
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
       socket.emit('game_state', filterStateForSeat(withReach(state), seat));
     }
@@ -1008,8 +1027,9 @@ export async function startGameSession(
       const runner     = new GameRunner(startState, controllers, broadcastState, gate);
       const finalState = await runner.run();
 
-      // Broadcast the HAND_OVER state (winner's tiles revealed for display).
-      broadcastState(finalState);
+      // The runner already broadcast HAND_OVER (winner's tiles revealed for
+      // display); only send it again if the run ended some other way.
+      if (lastKnownState !== finalState) broadcastState(finalState);
       previousHandResult = finalState.handResult;
 
       // Score the hand server-side from the raw, unfiltered finalState (every
@@ -1053,5 +1073,7 @@ export async function startGameSession(
     serverState.reconnectHandler = null;
     gate.close();
     for (const ctrl of fallbackControllers.values()) ctrl.cleanup();
+    for (const identity of [...openingListenerRemovers.keys()]) detachOpeningListeners(identity);
+    humanSockets.clear();
   }
 }
