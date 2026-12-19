@@ -179,6 +179,15 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('pair eye: dead if wall copies < 1.5', { pairEyeBelow: 1.5 }),
     ],
   },
+  'new-suit': {
+    question: 'T1. Defence: an opponent with 1-2 melds who just threw a new suit counts as at least this close to winning, against the current AI.',
+    challengers: [
+      v('new-suit closeness 0.3', { newSuitCloseness: 0.3 }),
+      v('new-suit closeness 0.5', { newSuitCloseness: 0.5 }),
+      v('new-suit closeness 0.7', { newSuitCloseness: 0.7 }),
+      v('new-suit closeness 1', { newSuitCloseness: 1 }),
+    ],
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [

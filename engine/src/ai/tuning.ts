@@ -162,6 +162,12 @@ export interface AiTuning {
    * so it is kept only as the hand's pair or as chow material, else thrown. Undefined = off.
    */
   pairEyeBelow?: number;
+  /**
+   * 2026-12-19 threat signal: an opponent with 1 or 2 melds who has just thrown a suit they had
+   * not thrown in their first 5+ discards is treated as at least this close to winning (the
+   * closeness weights are building 0.15, near 0.6, ready 1). Undefined = off.
+   */
+  newSuitCloseness?: number;
   // --- 2026-12-18 live-tile claim rules (off by default) ---
   /** Chow (while chowMode is 'never'): claim only if at most this many live tiles would finish the shape instead. */
   chowLiveMax?: number;

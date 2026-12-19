@@ -113,6 +113,11 @@ class Probe implements PlayerController {
       const lvl = table.players.find(p => p.seat === o.seat)!.closeness.level;
       sig.push(`existing read: ${lvl}`);
 
+      {
+        const m = Math.min(o.melds.length, 3);
+        const ns = sig.includes('first discard of a new suit (after 5+ others)');
+        sig.push(`STRAT melds ${m}${m === 3 ? '+' : ''}: ${ns ? 'new-suit discard' : 'no new-suit discard'}`);
+      }
       snaps.push({ opp: o.seat, stage, ready: isReady(o.concealed, o.melds.length), sig });
     }
   }

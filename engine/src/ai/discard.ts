@@ -31,7 +31,7 @@ import {
   Tile, TileId, SuitedTile,
   isSuited, isWind, isDragon, isHonour, isTerminal, tileKey,
 } from '../tiles.js';
-import { GameState, SeatIndex } from '../game-state.js';
+import { GameState, SeatIndex, DiscardLogEntry } from '../game-state.js';
 import { HandPlan } from './assessment.js';
 import { activeTuning, activeKeep } from './tuning.js';
 import { inferTable, Confidence, Closeness, TableInference } from '../inference.js';
@@ -234,6 +234,18 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
+ * Public threat signal (2026-12-19, see SIMULATION-FINDINGS.md): in their last two discards the
+ * player threw a suit they had not thrown in any earlier discard, after at least five earlier ones.
+ */
+export function newSuitSignal(log: readonly DiscardLogEntry[], seat: SeatIndex): boolean {
+  const mine = log.filter(e => e.seat === seat);
+  if (mine.length < 7) return false;
+  const before = new Set<string>();
+  for (const e of mine.slice(0, -2)) if (isSuited(e.tile)) before.add((e.tile as SuitedTile).suit);
+  return mine.slice(-2).some(e => isSuited(e.tile) && !before.has((e.tile as SuitedTile).suit));
+}
+
+/**
  * How worried should `seat` be about discarding `tile`, worst case across
  * opponents?
  *
@@ -288,8 +300,11 @@ export function defensivePenalty(
     }
     if (riskWeight <= 0) continue;
 
-    const closenessWeight =
+    let closenessWeight =
       CLOSENESS_WEIGHT[opp.closeness.level] + (opp.closeness.fishing ? T.fishingBonus : 0);
+    if (T.newSuitCloseness !== undefined && opp.closeness.level === 'building' && newSuitSignal(log, opp.seat)) {
+      closenessWeight = Math.max(closenessWeight, T.newSuitCloseness);
+    }
     const danger = riskWeight * closenessWeight;
     if (danger > worst) worst = danger;
   }
