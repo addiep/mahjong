@@ -170,6 +170,15 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('defence 2 + pair 1', { holdDefence: 2, pairDeadWeight: 1 }),
     ],
   },
+  'pair-eye': {
+    question: 'P1. Eye-or-discard: a pair unlikely to become a pung counts only as the hand\'s pair or chow material, against the current AI.',
+    challengers: [
+      v('pair eye: dead if wall copies < 0.01 (public dead only)', { pairEyeBelow: 0.01 }),
+      v('pair eye: dead if wall copies < 0.5', { pairEyeBelow: 0.5 }),
+      v('pair eye: dead if wall copies < 1', { pairEyeBelow: 1 }),
+      v('pair eye: dead if wall copies < 1.5', { pairEyeBelow: 1.5 }),
+    ],
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [

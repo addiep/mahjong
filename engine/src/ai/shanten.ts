@@ -125,6 +125,11 @@ export interface UsableOptions {
    * confine a hand to a single suit, or to suit-plus-honours.
    */
   readonly allowed?: (i: number) => boolean;
+  /**
+   * Kinds whose pair may not count as a part-set heading for a pung (a pair that is unlikely to
+   * ever become a pung). It may still be the hand's pair, or count as lone tiles for chows.
+   */
+  readonly noPairSet?: (i: number) => boolean;
 }
 
 /**
@@ -185,7 +190,7 @@ export function standardUsable(counts: readonly number[], opts: UsableOptions): 
     if (pairLeft > 0 && (c[i] ?? 0) >= 2) take([[i, 2]], 2, 0, 1);
 
     // Part-set: two of a kind heading for a pung.
-    if (setsLeft > 0 && (c[i] ?? 0) >= 2) take([[i, 2]], 2, 1, 0);
+    if (setsLeft > 0 && (c[i] ?? 0) >= 2 && !(opts.noPairSet && opts.noPairSet(i))) take([[i, 2]], 2, 1, 0);
 
     // Part-set: two tiles inside a chow window (adjacent, or with a gap).
     if (chowable && setsLeft > 0 && off <= 7 && allowed(i + 1) && (c[i + 1] ?? 0) > 0) {

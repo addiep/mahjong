@@ -326,7 +326,7 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   // defensivePenalty's docstring (review finding 13).
   const table = inferTable(state);
   const T1 = activeTuning();
-  const holdings = (T1.holdDefence || T1.pairDeadWeight) ? holdingsModel(state, seat, table, T1.holdDiscardedFactor ?? 0.4) : undefined;
+  const holdings = (T1.holdDefence || T1.pairDeadWeight || T1.pairEyeBelow) ? holdingsModel(state, seat, table, T1.holdDiscardedFactor ?? 0.4) : undefined;
   let bestId  = hand[0]!.id;
   let bestVal = Number.POSITIVE_INFINITY;
   let bestDrawn = false;
@@ -335,12 +335,25 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
   const live = T0.liveInfo && T0.outsWeight && !plan.special ? liveCounts(state, seat, T0.liveInfo, table) : null;
   // Per distinct tile kind: structure left after discarding it, and live improving draws.
   const outsInfo = new Map<string, { usable: number; outs: number }>();
+  // Eye-or-discard: kinds held twice whose pung is unlikely (see AiTuning.pairEyeBelow).
+  let deadPairs: ((i: number) => boolean) | undefined;
+  if (live && holdings && T1.pairEyeBelow !== undefined) {
+    const dead = new Set<number>();
+    const held = new Map<string, number>();
+    for (const t of hand) held.set(tileKey(t) as string, (held.get(tileKey(t) as string) ?? 0) + 1);
+    for (const t of hand) {
+      if (held.get(tileKey(t) as string) !== 2) continue;
+      const i = tileIndex(t);
+      if ((holdings.wall[i] ?? 0) < T1.pairEyeBelow) dead.add(i);
+    }
+    if (dead.size > 0) deadPairs = i => dead.has(i);
+  }
   let uMax = -1;
   if (live) {
     for (const t of hand) {
       const k = tileKey(t) as string;
       if (outsInfo.has(k)) continue;
-      const r = outsAfterDiscard(state, seat, plan, hand, t, live);
+      const r = outsAfterDiscard(state, seat, plan, hand, t, live, deadPairs);
       outsInfo.set(k, r);
       if (r.usable > uMax) uMax = r.usable;
     }
@@ -376,12 +389,12 @@ export function chooseDiscardTile(state: GameState, seat: SeatIndex, plan: HandP
  * `tile`, by the best-carving measure (`standardUsable`). Counts each live copy of a tile kind
  * that raises the usable count.
  */
-function outsAfterDiscard(state: GameState, seat: SeatIndex, plan: HandPlan, hand: readonly Tile[], tile: Tile, live: readonly number[]): { usable: number; outs: number } {
+function outsAfterDiscard(state: GameState, seat: SeatIndex, plan: HandPlan, hand: readonly Tile[], tile: Tile, live: readonly number[], noPairSet?: (i: number) => boolean): { usable: number; outs: number } {
   const rest = hand.filter(t => t.id !== tile.id);
   const counts = countVector(rest);
   const base0 = plan.mode === 'clean' && plan.targetSuit ? suitBase(plan.targetSuit) : -1;
   const allowed = base0 < 0 ? () => true : (i: number) => (i >= base0 && i < base0 + 9) || i >= 27;
-  const opts = { setsNeeded: 4 - state.players[seat]!.melds.length, allowChow: true, needPair: true, allowed };
+  const opts = { setsNeeded: 4 - state.players[seat]!.melds.length, allowChow: true, needPair: true, allowed, ...(noPairSet ? { noPairSet } : {}) };
   const base = standardUsable(counts, opts);
   let outs = 0;
   for (let i = 0; i < TILE_INDEX_COUNT; i++) {

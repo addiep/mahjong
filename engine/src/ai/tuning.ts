@@ -156,6 +156,12 @@ export interface AiTuning {
   holdDiscardedFactor?: number;
   /** Pairs: lower the keep value of a pair by this x (1 - expected wall copies of that kind, capped at 1). */
   pairDeadWeight?: number;
+  /**
+   * 2026-12-19 eye-or-discard: a pair whose third copy is unlikely to come (holdings-model expected
+   * wall copies of that kind below this) no longer counts as a pung start in the structure measure,
+   * so it is kept only as the hand's pair or as chow material, else thrown. Undefined = off.
+   */
+  pairEyeBelow?: number;
   // --- 2026-12-18 live-tile claim rules (off by default) ---
   /** Chow (while chowMode is 'never'): claim only if at most this many live tiles would finish the shape instead. */
   chowLiveMax?: number;
