@@ -74,6 +74,7 @@ import type {
   HandScorePayload,
 } from './events.js';
 import type { ServerState } from './server-state.js';
+import { filterStateForSeat } from './filter-state.js';
 
 type TypedServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -188,46 +189,6 @@ function computeEvents(prev: GameState | null, next: GameState): string[] {
   }
 
   return out;
-}
-
-// ---------------------------------------------------------------------------
-// Per-seat state filtering
-// ---------------------------------------------------------------------------
-
-/**
- * A face-down placeholder tile. The Board renders it face-down regardless of
- * tile identity, so the wind value is arbitrary -- only the count and the fake
- * unique ID matter.
- */
-function placeholder(idx: number): Tile {
-  return {
-    category: 'wind',
-    wind: 'east',
-    id:   `__hid_${idx}` as unknown as TileId,
-  };
-}
-
-/**
- * Returns a copy of `state` safe to send to the client at `revealSeat`.
- *
- *  - `revealSeat`'s own concealed tiles are sent in full.
- *  - At HAND_OVER every seat's tiles are sent in full: all hands are shown.
- *  - Every other seat's concealed tiles are replaced with placeholder tiles of
- *    the same count (Board renders them face-down).
- *  - The private discardLog is stripped entirely.
- */
-function filterStateForSeat(state: GameState, revealSeat: number): GameState {
-  const isHandOver = state.phase === 'HAND_OVER';
-
-  return {
-    ...state,
-    discardLog: [],
-    players: state.players.map((p, i) => {
-      if (i === revealSeat)               return p;  // own seat: full tiles
-      if (isHandOver)                     return p;  // hand over: everyone revealed
-      return { ...p, concealed: p.concealed.map((_, idx) => placeholder(idx)) };
-    }),
-  };
 }
 
 // ---------------------------------------------------------------------------
