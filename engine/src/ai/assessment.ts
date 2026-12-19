@@ -132,7 +132,44 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
  * beats the normal plan and is still feasible in the turns remaining.
  */
 export function chooseSpecialTarget(state: GameState, seat: SeatIndex): SpecialPlan | null {
+  const sticky = activeTuning().stickyCommit;
+  if (sticky) return stickySpecialTarget(state, seat, sticky);
   return bestSpecialTarget(state, seat, activeTuning().commitMargin);
+}
+
+/**
+ * Odds test: commit to a target once it is within `sticky.away` tiles and keep
+ * it until it is blocked or cannot finish in the turns left. Ignores the EV
+ * bar on purpose, so the odds of finishing can be measured for seats that
+ * really do chase the hand.
+ */
+function stickySpecialTarget(
+  state: GameState, seat: SeatIndex, sticky: { away: number; name: string | null },
+): SpecialPlan | null {
+  const player = state.players[seat]!;
+  const ctx = buildScanContext(state, seat);
+  const ranked = scanTargets({ concealed: player.concealed, melds: player.melds }, ctx);
+  const turnsLeft = Math.floor(state.wall.live.length / state.config.playerCount);
+  const toPlan = (t: (typeof ranked)[number]): SpecialPlan => {
+    const spec = targetSpecByName(t.name);
+    return { ...t, concealedOnly: spec?.concealedOnly ?? true, lastTileMustBeSelfDrawn: spec?.lastTileMustBeSelfDrawn ?? false };
+  };
+  if (sticky.name !== null) {
+    const t = ranked.find(r => r.name === sticky.name);
+    if (t && !t.blocked && t.away <= turnsLeft) return toPlan(t);
+    sticky.name = null;                       // gave up: blocked or out of time
+  }
+  const pc = activeTuning().pComplete;
+  let best: (typeof ranked)[number] | null = null;
+  let bestEv = -1;
+  for (const t of ranked) {
+    if (t.blocked || t.away > sticky.away || t.away > turnsLeft) continue;
+    const ev = (pc[t.away] ?? 0) * t.score;
+    if (ev > bestEv) { best = t; bestEv = ev; }
+  }
+  if (!best) return null;
+  sticky.name = best.name;
+  return toPlan(best);
 }
 
 /**

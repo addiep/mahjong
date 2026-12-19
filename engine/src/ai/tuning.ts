@@ -108,6 +108,15 @@ export interface AiTuning {
 
   // --- Claims (claims.ts) ---
   chowMode: ChowMode;
+
+  /**
+   * Odds test only (odds.ts). When set, once any special target is within
+   * `away` tiles (and still feasible) the seat commits to the best one and
+   * sticks to it until it is blocked or out of time. `name` is the per-hand
+   * state (the harness gives each controller its own object and clears it).
+   * Undefined = the normal commit rule.
+   */
+  stickyCommit?: { away: number; name: string | null };
 }
 
 export const DEFAULT_TUNING: Readonly<AiTuning> = {
