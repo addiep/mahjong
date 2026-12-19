@@ -168,6 +168,13 @@ export interface AiTuning {
    * closeness weights are building 0.15, near 0.6, ready 1). Undefined = off.
    */
   newSuitCloseness?: number;
+  /**
+   * 2026-12-19 pung claims by progress: claim a pung (when no kong is possible) only if it brings the
+   * hand closer to winning by the structure measure (`standardUsable`), instead of always.
+   * 'suited' applies the test to suit tiles only (dragon and wind pungs still always claimed); 'all' to every tile.
+   * Undefined = off (the old behaviour: always claim a pung that fits the plan).
+   */
+  pungNeedsProgress?: 'suited' | 'all';
   // --- 2026-12-18 live-tile claim rules (off by default) ---
   /** Chow (while chowMode is 'never'): claim only if at most this many live tiles would finish the shape instead. */
   chowLiveMax?: number;

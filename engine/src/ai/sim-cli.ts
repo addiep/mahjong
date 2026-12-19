@@ -188,6 +188,13 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('new-suit closeness 1', { newSuitCloseness: 1 }),
     ],
   },
+  'pung-progress': {
+    question: 'U1. Claim a pung only when it brings the hand closer to winning (structure measure), against the current AI (which always claims a pung that fits the plan).',
+    challengers: [
+      v('pung only if progress (suit tiles)', { pungNeedsProgress: 'suited' }),
+      v('pung only if progress (all tiles)', { pungNeedsProgress: 'all' }),
+    ],
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [

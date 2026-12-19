@@ -41,7 +41,7 @@ import { isWinningHand } from '../hand-evaluator.js';
 import { HandPlan } from './assessment.js';
 import { activeTuning } from './tuning.js';
 import { liveCounts } from './live-tiles.js';
-import { tileIndex } from './shanten.js';
+import { tileIndex, countVector, standardUsable, suitBase, TILE_INDEX_COUNT } from './shanten.js';
 
 /** Green tiles for Imperial Jade: bamboo 2,3,4,6,8 and the Green Dragon. */
 function isGreen(t: Tile): boolean {
@@ -53,6 +53,24 @@ function isGreen(t: Tile): boolean {
 function tileOnOffer(state: GameState): Tile | null {
   const pool = state.discardPool;
   return pool.length > 0 ? pool[pool.length - 1]! : null;
+}
+
+/**
+ * Does claiming this pung bring the hand closer to winning? Compares tiles still needed (target size
+ * minus `standardUsable`) before the claim, with the pair as it stands, and after it, with the pair
+ * removed, one more meld made and one fewer set needed.
+ */
+function pungMakesProgress(state: GameState, seat: SeatIndex, plan: HandPlan, concealed: readonly Tile[], discard: Tile): boolean {
+  const sets = 4 - state.players[seat]!.melds.length;
+  const base0 = plan.mode === 'clean' && plan.targetSuit ? suitBase(plan.targetSuit) : -1;
+  const allowed = base0 < 0 ? () => true : (i: number) => (i >= base0 && i < base0 + 9) || i >= 27;
+  const counts = countVector(concealed);
+  const before = 3 * sets + 2 - standardUsable(counts, { setsNeeded: sets, allowChow: true, needPair: true, allowed });
+  const i = tileIndex(discard);
+  if (i < 0 || i >= TILE_INDEX_COUNT || (counts[i] ?? 0) < 2) return true;
+  counts[i] = (counts[i] ?? 0) - 2;
+  const after = 3 * (sets - 1) + 2 - standardUsable(counts, { setsNeeded: sets - 1, allowChow: true, needPair: true, allowed });
+  return after < before;
 }
 
 /** Would this tile, as a pung/chow target, advance the plan? */
@@ -248,7 +266,9 @@ export function chooseClaimDecision(state: GameState, seat: SeatIndex, plan: Han
       return { type: preferKong(state, discard) ? 'kong' : 'pung' };
     }
     if (canPung(concealed, discard)) {
-      return { type: 'pung' };
+      const np = activeTuning().pungNeedsProgress;
+      const test = np === 'all' || (np === 'suited' && isSuited(discard));
+      if (!test || pungMakesProgress(state, seat, plan, concealed, discard)) return { type: 'pung' };
     }
   }
 
