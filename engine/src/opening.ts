@@ -53,12 +53,19 @@ export const OPENING_MS = {
   /** One tile in the air. */
   flight:    280,
   flower:    1200,
+  /** Everyone's flowers and seasons lie exposed before the hands go out for replacements. */
+  flowersOut: 900,
+  /** After a pair of loose tiles is used, a hand goes out and sets up two new ones. */
+  restock:   3000,
   settle:    600,
 } as const;
 
 export function dealDurationMs(replacements: number): number {
   return OPENING_MS.wallBreak + DEAL_STEPS.length * OPENING_MS.dealStep
-    + replacements * OPENING_MS.flower + OPENING_MS.settle;
+    + (replacements > 0 ? OPENING_MS.flowersOut : 0)
+    + replacements * OPENING_MS.flower
+    + Math.floor(replacements / 2) * OPENING_MS.restock
+    + OPENING_MS.settle;
 }
 
 // --- Dice -----

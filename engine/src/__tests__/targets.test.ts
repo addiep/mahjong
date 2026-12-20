@@ -368,10 +368,10 @@ describe('nudgeSpecialTarget / adviseSeat nudge', () => {
     expect(nudge!.name).toBe('Clean Pairs');
   }));
 
-  it('commits and nudges at the higher bar only for a closer hand', () => {
+  it('at the AI bar of 100 a three-away hand is not chased, but the hint still names it', () => {
     const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
     expect(chooseSpecialTarget(st, 0)).toBeNull();
-    expect(nudgeSpecialTarget(st, 0)).toBeNull();
+    expect(nudgeSpecialTarget(st, 0)?.name).toBe('Clean Pairs');
   });
 
   it('stays quiet on an ordinary hand', () => {

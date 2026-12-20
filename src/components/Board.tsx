@@ -130,7 +130,7 @@ export function Board({
     positions[(seat - base + config.playerCount) % config.playerCount] ?? 'bottom';
   const deal = useDealProgress(state, positionOf);
   useClaimHand(state, positionOf);
-  useLooseRestock(state, positionOf);
+  useLooseRestock(state, positionOf, deal);
   useDiscardThrow(state);
 
   const seatByPosition = new Map<SeatPosition, PlayerState>();
@@ -227,6 +227,8 @@ interface PendingHand {
   /** How many of those places are filled. */
   readonly held:  number;
   readonly bonus: PlayerState['bonusTiles'];
+  /** From here on the places are empty: their flowers are laid out and not yet replaced. */
+  readonly gapFrom: number;
 }
 
 function pendingHand(state: GameState, player: PlayerState, deal: DealProgress | null): PendingHand {
@@ -237,10 +239,14 @@ function pendingHand(state: GameState, player: PlayerState, deal: DealProgress |
   const kept = player.concealed.length - count;
   const hand = player.concealed.map((tile, i) =>
     i < kept + done ? tile : player.bonusTiles[i - kept]!);
+  // Once everyone's flowers are out they lie exposed, and the places they left stay empty
+  // until each hand has brought its replacement.
+  const out = deal?.out ?? false;
   return {
     hand,
     held: deal ? dealtTo(player.seat, deal.landed) : 0,
-    bonus: player.bonusTiles.slice(0, done),
+    bonus: out ? player.bonusTiles : [],
+    gapFrom: out ? kept + done : hand.length,
   };
 }
 
@@ -287,7 +293,7 @@ function SeatPanel({
         <span
           key={i}
           data-slot={`${player.seat}-${i}`}
-          style={{ display: 'flex', visibility: i < pending.held ? 'visible' : 'hidden' }}
+          style={{ display: 'flex', visibility: i < pending.held && i < pending.gapFrom ? 'visible' : 'hidden' }}
         >
           <Tile tile={tile} size={handSize} faceDown={faceDown} />
         </span>

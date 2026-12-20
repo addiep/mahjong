@@ -95,10 +95,20 @@ const COMMIT_MARGIN = 2;
 const NUDGE_MARGIN = 1;
 
 /**
+ * The hint's own bar (expected points) for suggesting a special hand. Lower than the AI's
+ * `normalPlanEv`, which was raised to 100 on 2026-12-20 because chasing specials at that bar
+ * lost points: a human can still enjoy aiming for a hand that is four or five tiles away, such
+ * as Wriggly Snake (about 10% to finish, so about 50 points). The nudge only names the hand.
+ */
+const NUDGE_BAR = 20;
+
+/**
  * The best feasible special target whose EV meets `margin` x the normal-plan
  * expectation, or null. Shared by the AI commit policy and the human nudge.
  */
-function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): SpecialPlan | null {
+function bestSpecialTarget(
+  state: GameState, seat: SeatIndex, margin: number, bar: number = activeTuning().normalPlanEv,
+): SpecialPlan | null {
   const player = state.players[seat]!;
   const ctx = buildScanContext(state, seat);
   const ranked = scanTargets({ concealed: player.concealed, melds: player.melds }, ctx);
@@ -125,16 +135,16 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
     }
   }
 
-  let bar = activeTuning().normalPlanEv;
+  let barNow = bar;
   const bySuit = activeTuning().normalPlanBySuit;
   if (bySuit) {
     const n: Record<string, number> = { bamboo: 0, characters: 0, circles: 0 };
     for (const t of player.concealed) if (isSuited(t)) n[(t as SuitedTile).suit]! += 1;
     for (const m of player.melds) for (const t of m.tiles) if (isSuited(t)) n[(t as SuitedTile).suit]! += 1;
     const most = Math.max(n.bamboo!, n.characters!, n.circles!);
-    bar = Math.max(bar, bySuit[Math.min(most, bySuit.length - 1)] ?? 0);
+    barNow = Math.max(barNow, bySuit[Math.min(most, bySuit.length - 1)] ?? 0);
   }
-  if (best && best.ev >= bar * margin) return best.plan;
+  if (best && best.ev >= barNow * margin) return best.plan;
   return null;
 }
 
@@ -192,7 +202,7 @@ function stickySpecialTarget(
  * to the player (Adam: keep it to just the name).
  */
 export function nudgeSpecialTarget(state: GameState, seat: SeatIndex): SpecialPlan | null {
-  return bestSpecialTarget(state, seat, NUDGE_MARGIN);
+  return bestSpecialTarget(state, seat, NUDGE_MARGIN, NUDGE_BAR);
 }
 
 // --- Weights (tunable) -----

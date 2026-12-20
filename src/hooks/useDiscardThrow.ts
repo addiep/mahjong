@@ -10,9 +10,17 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { GameState } from '@mahjong/engine';
 
-interface Seen { readonly hand: number; readonly count: number; readonly lastId: string | null; }
+interface Seen {
+  readonly hand: number; readonly count: number; readonly lastId: string | null;
+  /** Discards made so far (the log keeps the ones that were claimed). */
+  readonly logged: number;
+  /** Melds on the table, to tell when a claim came in with the discard. */
+  readonly melds: number;
+}
 
 const THROW_MS = 460;
+/** A claim brings the claimer's hand out first, so the tile is thrown once it has gone home. */
+const AFTER_CLAIM_MS = 1100;
 
 export function useDiscardThrow(state: GameState): void {
   const seen = useRef<Seen | null>(null);
@@ -23,7 +31,9 @@ export function useDiscardThrow(state: GameState): void {
     const pool = state.discardPool;
     const last = pool[pool.length - 1];
     const before = seen.current;
-    seen.current = { hand: state.handNumber, count: pool.length, lastId: last?.id ?? null };
+    const logged = state.discardLog?.length ?? 0;
+    const melds = state.players.reduce((n, p) => n + p.melds.length, 0);
+    seen.current = { hand: state.handNumber, count: pool.length, lastId: last?.id ?? null, logged, melds };
 
     const rememberHand = () => {
       rects.current.clear();
@@ -32,15 +42,22 @@ export function useDiscardThrow(state: GameState): void {
       });
     };
 
-    const thrown = before && last && before.hand === state.handNumber
-      && pool.length === before.count + 1 && last.id !== before.lastId;
+    // A claim and the claimer's discard can reach the screen together (a computer player acts at
+    // once), leaving the pool the same length, so count discards in the log when there is one.
+    const newest = state.discardLog?.[state.discardLog.length - 1];
+    const claimedFirst = !!before && melds > before.melds;
+    const thrown = before && last && before.hand === state.handNumber && last.id !== before.lastId
+      && (pool.length === before.count + 1
+        || (claimedFirst && logged === before.logged + 1 && newest?.tile.id === last.id));
     if (thrown && !state.opening && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const el = document.querySelector<HTMLElement>(`[data-discard="${last.id}"]`);
       const entry = state.discardLog?.[state.discardLog.length - 1];
       const seat = entry && entry.tile.id === last.id ? entry.seat : state.currentSeat;
       const from = rects.current.get(last.id)
         ?? document.querySelector(`[data-seat="${seat}"]`)?.getBoundingClientRect();
+      const hold = claimedFirst ? AFTER_CLAIM_MS : 0;
       if (el && from) {
+        if (hold) el.style.visibility = 'hidden';
         const to = el.getBoundingClientRect();
         const w = el.offsetWidth;
         const h = el.offsetHeight;
@@ -52,6 +69,7 @@ export function useDiscardThrow(state: GameState): void {
           zIndex: '45', pointerEvents: 'none', filter: 'drop-shadow(0 8px 8px rgba(0,0,0,0.4))',
         });
         (copy.firstElementChild as HTMLElement | null)?.style.setProperty('pointer-events', 'none');
+        copy.style.display = 'none';
         document.body.appendChild(copy);
         el.style.visibility = 'hidden';
 
@@ -64,6 +82,8 @@ export function useDiscardThrow(state: GameState): void {
         const k0 = Math.max(0.5, Math.min(1.8, from.width / Math.max(1, w)));
         const lift = Math.min(70, Math.hypot(tx - sx, ty - sy) * 0.25);
         const finish = () => { copy.remove(); el.style.visibility = ''; };
+        const go = () => {
+        copy.style.display = '';
         const flight = copy.animate([
           { transform: at(sx, sy, 0, k0), offset: 0 },
           { transform: at((sx + tx) / 2, (sy + ty) / 2 - lift, rot * 0.5 + 180, 1.15), offset: 0.5 },
@@ -72,6 +92,8 @@ export function useDiscardThrow(state: GameState): void {
         ], { duration: THROW_MS, easing: 'ease-out' });
         flight.onfinish = finish;
         flight.oncancel = finish;
+        };
+        if (hold) window.setTimeout(go, hold); else go();
       }
     }
     rememberHand();
