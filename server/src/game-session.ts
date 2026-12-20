@@ -74,6 +74,7 @@ import type {
   HandScorePayload,
 } from './events.js';
 import type { ServerState } from './server-state.js';
+import { filterStateForSeat } from './filter-state.js';
 
 type TypedServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -188,52 +189,6 @@ function computeEvents(prev: GameState | null, next: GameState): string[] {
   }
 
   return out;
-}
-
-// ---------------------------------------------------------------------------
-// Per-seat state filtering
-// ---------------------------------------------------------------------------
-
-/**
- * A face-down placeholder tile. The Board renders it face-down regardless of
- * tile identity, so the wind value is arbitrary -- only the count and the fake
- * unique ID matter.
- */
-function placeholder(idx: number): Tile {
-  return {
-    category: 'wind',
-    wind: 'east',
-    id:   `__hid_${idx}` as unknown as TileId,
-  };
-}
-
-/**
- * Returns a copy of `state` safe to send to the client at `revealSeat`.
- *
- *  - `revealSeat`'s own concealed tiles are sent in full.
- *  - At HAND_OVER every seat's tiles are sent in full: all hands are shown.
- *  - Every other seat's concealed tiles are replaced with placeholder tiles of
- *    the same count (Board renders them face-down).
- *  - The private discardLog is stripped entirely.
- */
-function filterStateForSeat(state: GameState, revealSeat: number, revealAll = false): GameState {
-  const isHandOver = state.phase === 'HAND_OVER';
-
-  return {
-    ...state,
-    discardLog: [],
-    players: state.players.map((p, i) => {
-      // `revealAll` (testing/debug aid, 2026-07-09): set per-socket via the
-      // set_reveal_all client event -- see revealAllFlags in
-      // startGameSession. Off by default; lets a player watching mostly-AI
-      // seats see every real hand while testing/tuning the AI, at the cost
-      // of spoiling hidden information for whoever turns it on.
-      if (revealAll)                      return p;
-      if (i === revealSeat)               return p;  // own seat: full tiles
-      if (isHandOver)                     return p;  // hand over: everyone revealed
-      return { ...p, concealed: p.concealed.map((_, idx) => placeholder(idx)) };
-    }),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -779,43 +734,10 @@ export async function startGameSession(
   const fallbackControllers = new Map<number, FallbackController>();
   const humanSockets        = new Map<number, TypedSocket>();
 
-  // Per-identity "reveal all hands" toggle (testing/debug aid, 2026-07-09):
-  // set via the set_reveal_all client event, off by default. Scoped to the
-  // toggling identity's own broadcasts only -- see filterStateForSeat.
-  const revealAllFlags = new Map<number, boolean>();
-
-  // This hand's AI controllers by physical seat, so "reveal all hands" can
-  // also say what each one is aiming for.
-  let aiBySeat = new Map<number, HeuristicController>();
-
-  /** One line naming each AI seat's current aim, or null if there is none. */
-  function aiAims(state: GameState): string | null {
-    const aims = [...aiBySeat].map(([seat, ai]) => {
-      const plan = ai.peekPlan(state);
-      const aim  = plan.special ? plan.special.name
-        : plan.mode === 'dirty' ? 'mixed hand'
-        : `${plan.targetSuit}`;
-      return `${state.players[seat]?.name}: ${aim}`;
-    });
-    return aims.length > 0 ? `Aiming for -- ${aims.join('; ')}.` : null;
-  }
-
-  // Attaches (or re-attaches, on reconnect) the set_reveal_all listener for
-  // one human identity's socket, and immediately re-sends that socket's
-  // current view so the toggle takes effect without waiting for the next
-  // engine dispatch.
-  function attachRevealAllListener(socket: TypedSocket, identity: number): void {
-    socket.removeAllListeners('set_reveal_all');
-    socket.on('set_reveal_all', ({ revealAll }: { revealAll: boolean }) => {
-      revealAllFlags.set(identity, revealAll);
-      if (lastKnownState) {
-        const seat = currentSeatOfIdentity.get(identity) ?? identity;
-        socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAll));
-        const aims = revealAll ? aiAims(lastKnownState) : null;
-        if (aims) socket.emit('game_event', aims);
-      }
-    });
-  }
+  // Removers for the listeners attached below, by identity. Run when the
+  // identity reconnects (so they do not pile up) and when the session ends
+  // (so a finished session's handlers cannot answer later events).
+  const openingListenerRemovers = new Map<number, Array<() => void>>();
 
   // Re-sync a client that sent an illegal action with a fresh snapshot, so it
   // corrects its local state instead of the bad action being dispatched.
@@ -828,9 +750,8 @@ export async function startGameSession(
   });
 
   const resync = (socket: TypedSocket, state: GameState, seat: SeatIndex): void => {
-    const identity = seatAssignment[seat] ?? seat;
     const latest = withReach(lastKnownState ?? state);
-    socket.emit('game_state', filterStateForSeat(latest, seat, revealAllFlags.get(identity) ?? false));
+    socket.emit('game_state', filterStateForSeat(latest, seat));
   };
 
   for (let identity = 0; identity < 4; identity++) {
@@ -843,7 +764,6 @@ export async function startGameSession(
         ctrl.attachSocket(socket);
         fallbackControllers.set(identity, ctrl);
         humanSockets.set(identity, socket);
-        attachRevealAllListener(socket, identity);
         attachOpeningListeners(socket, identity);
         continue;
       }
@@ -858,23 +778,36 @@ export async function startGameSession(
   // Set while the server waits for a human to press "Throw dice".
   let pendingThrow: { identity: number; done: () => void } | null = null;
 
+  function detachOpeningListeners(identity: number): void {
+    for (const remove of openingListenerRemovers.get(identity) ?? []) remove();
+    openingListenerRemovers.delete(identity);
+  }
+
   // Per-socket listeners needed by the opening; re-attached on reconnect.
   function attachOpeningListeners(socket: TypedSocket, identity: number): void {
+    detachOpeningListeners(identity);
     socket.removeAllListeners('throw_dice');
     socket.removeAllListeners('request_state');
     const release = () => {
       if (pendingThrow?.identity === identity) pendingThrow.done();
     };
-    socket.on('throw_dice', release);
     // A thrower who drops out has the dice thrown for them.
-    socket.on('disconnect', () => {
+    const onDisconnect = () => {
       if (humanSockets.get(identity) === socket) release();
-    });
-    socket.on('request_state', () => {
+    };
+    const onRequestState = () => {
       if (!lastKnownState) return;
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
-      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAllFlags.get(identity) ?? false));
-    });
+      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat));
+    };
+    socket.on('throw_dice', release);
+    socket.on('disconnect', onDisconnect);
+    socket.on('request_state', onRequestState);
+    openingListenerRemovers.set(identity, [
+      () => socket.off('throw_dice', release),
+      () => socket.off('disconnect', onDisconnect),
+      () => socket.off('request_state', onRequestState),
+    ]);
   }
 
   const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -951,7 +884,7 @@ export async function startGameSession(
   /** Send a one-line event description to every connected human socket. */
   function emitEvent(message: string): void {
     for (const socket of humanSockets.values()) {
-      socket.emit('game_event', message);
+      if (socket.connected) socket.emit('game_event', message);
     }
   }
 
@@ -971,8 +904,10 @@ export async function startGameSession(
     for (const message of computeEvents(prevEventState, state)) emitEvent(message);
     prevEventState = state;
     for (const [identity, socket] of humanSockets) {
+      // A dropped player is sent the latest state when they reconnect.
+      if (!socket.connected) continue;
       const seat = currentSeatOfIdentity.get(identity) ?? identity;
-      socket.emit('game_state', filterStateForSeat(withReach(state), seat, revealAllFlags.get(identity) ?? false));
+      socket.emit('game_state', filterStateForSeat(withReach(state), seat));
     }
   }
 
@@ -997,7 +932,6 @@ export async function startGameSession(
     humanSockets.set(identity, socket);
     ctrl.attachSocket(socket);
     ctrl.updateSeat(seat);
-    attachRevealAllListener(socket, identity);
     attachOpeningListeners(socket, identity);
 
     // If this is the creator, update the tracked socket ID so the between-hand
@@ -1010,7 +944,7 @@ export async function startGameSession(
     // current physical seat for this hand), then send state.
     socket.emit('game_start', { seat, isCreator: identity === 0 });
     if (lastKnownState) {
-      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat, revealAllFlags.get(identity) ?? false));
+      socket.emit('game_state', filterStateForSeat(withReach(lastKnownState), seat));
       // If they dropped between HAND_OVER and the next deal, the score panel
       // needs the last hand's payload too -- it is not re-derivable from
       // filterStateForSeat alone now that scoring lives only on the server.
@@ -1054,7 +988,6 @@ export async function startGameSession(
       // its local `onlineGameInfo.seat`/`isCreator` on receipt.
       const controllers: PlayerController[] = new Array(4);
       const names: string[] = new Array(4);
-      aiBySeat = new Map();
       for (let seat = 0; seat < 4; seat++) {
         const identity = seatAssignment[seat] ?? seat;
         names[seat] = namesByIdentity[identity] ?? `Player ${identity + 1}`;
@@ -1067,7 +1000,6 @@ export async function startGameSession(
           // this identity's current physical seat -- mirrors App.tsx's local
           // buildAiControllers.
           const ai = new HeuristicController(seat as SeatIndex);
-          aiBySeat.set(seat, ai);
           controllers[seat] = {
             getDiscardAction: (state, s) => ai.getDiscardAction(state, s),
             getClaimDecision: (state, s) => aiClaim(ai, state, s),
@@ -1096,8 +1028,9 @@ export async function startGameSession(
       const runner     = new GameRunner(startState, controllers, broadcastState, gate);
       const finalState = await runner.run();
 
-      // Broadcast the HAND_OVER state (winner's tiles revealed for display).
-      broadcastState(finalState);
+      // The runner already broadcast HAND_OVER (winner's tiles revealed for
+      // display); only send it again if the run ended some other way.
+      if (lastKnownState !== finalState) broadcastState(finalState);
       previousHandResult = finalState.handResult;
 
       // Score the hand server-side from the raw, unfiltered finalState (every
@@ -1141,5 +1074,7 @@ export async function startGameSession(
     serverState.reconnectHandler = null;
     gate.close();
     for (const ctrl of fallbackControllers.values()) ctrl.cleanup();
+    for (const identity of [...openingListenerRemovers.keys()]) detachOpeningListeners(identity);
+    humanSockets.clear();
   }
 }

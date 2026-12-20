@@ -356,12 +356,22 @@ describe('nudgeSpecialTarget / adviseSeat nudge', () => {
   const threeAway = [...pr(cir, 1), ...pr(cir, 2), ...pr(cir, 4), ...pr(cir, 5),
     cir(7), cir(8), dragon('red')];
 
-  it('nudges a target at the same bar the AI commits at', () => {
+  // The fixture hand has EV 40, so pin the bar at 40: these tests are about the nudge
+  // and the commit using the same bar, not about the bar's value (100 since 2026-12-20).
+  const bar40 = <T>(fn: () => T): T => withTuning(makeTuning({ normalPlanEv: 40 }), fn);
+
+  it('nudges a target at the same bar the AI commits at', () => bar40(() => {
     const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
     expect(chooseSpecialTarget(st, 0)?.name).toBe('Clean Pairs');
     const nudge = nudgeSpecialTarget(st, 0);
     expect(nudge).not.toBeNull();
     expect(nudge!.name).toBe('Clean Pairs');
+  }));
+
+  it('commits and nudges at the higher bar only for a closer hand', () => {
+    const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
+    expect(chooseSpecialTarget(st, 0)).toBeNull();
+    expect(nudgeSpecialTarget(st, 0)).toBeNull();
   });
 
   it('stays quiet on an ordinary hand', () => {
@@ -371,12 +381,12 @@ describe('nudgeSpecialTarget / adviseSeat nudge', () => {
     expect(nudgeSpecialTarget(st, 0)).toBeNull();
   });
 
-  it('adviseSeat surfaces the nudge for the hint panel', () => {
+  it('adviseSeat surfaces the nudge for the hint panel', () => bar40(() => {
     const st = makeState([player(0, threeAway), player(1, []), player(2, []), player(3, [])]);
     const advice = adviseSeat(st, 0);
     expect(advice.nudge?.name).toBe('Clean Pairs');
     expect(advice.plan.special?.name).toBe('Clean Pairs');
-  });
+  }));
 });
 
 // --- keep/seek overrides in the action layer -----

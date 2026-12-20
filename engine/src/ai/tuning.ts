@@ -198,7 +198,8 @@ export const DEFAULT_TUNING: Readonly<AiTuning> = {
   suitWeights: { tile: 1, pair: 2, triplet: 4, adjacency: 1, meldTile: 2, unpopular: 2 },
   crowdPenalty:      0,
   pComplete:         [1, 0.45, 0.2, 0.08, 0.03],
-  normalPlanEv:      40,
+  // 2026-12-20: raised from 40; +1.8 a hand over three seeds (flat 80 to 160 all similar). See SIMULATION-FINDINGS.md.
+  normalPlanEv:      100,
   commitMargin:      1,
   // 2026-12-17: measured odds by hand, tiles away and turns left replace the guessed pComplete table.
   oddsLookup:        makeOddsLookup(),

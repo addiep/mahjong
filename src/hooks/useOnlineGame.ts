@@ -48,12 +48,6 @@ export function useOnlineGame(
   const [onlineTotalsByName, setOnlineTotalsByName] = useState<Record<string, number>>({});
   // True while the socket is connected mid-game; false while reconnecting (Module 3.4).
   const [onlineConnected, setOnlineConnected] = useState(true);
-  // Testing/debug aid (2026-07-09): ask the server to include every seat's
-  // real concealed tiles instead of placeholders for opponents. Off by
-  // default, per-connection -- see set_reveal_all in game-session.ts. Not a
-  // GameConfig field (a display/testing preference, not a rule), same as
-  // speakEvents.
-  const [onlineRevealAll, setOnlineRevealAll] = useState(false);
 
   // The hand whose log is on screen.
   const shownHand = useRef(-1);
@@ -99,7 +93,9 @@ export function useOnlineGame(
     // different physical seat. Update just seat/isCreator in place so the
     // Board keeps rendering the right seat at the bottom.
     socket.on('game_start', ({ seat, isCreator }) => {
-      setOnlineGameInfo(info => info ? { ...info, seat, isCreator } : info);
+      // Keep the same object when nothing changed, so nothing re-renders.
+      setOnlineGameInfo(info =>
+        !info || (info.seat === seat && info.isCreator === isCreator) ? info : { ...info, seat, isCreator });
     });
 
     // When the socket drops, show the reconnecting banner.
@@ -157,8 +153,11 @@ export function useOnlineGame(
       socket.off('connect');
       socket.off('hand_score');
     };
+  // Keyed on the socket only: a seat or creator change (every game_start) must
+  // not reinstall the listeners or ask for another snapshot. None of the
+  // handlers above read seat or isCreator.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onlineGameInfo]);
+  }, [onlineGameInfo?.socket]);
 
   // -- Action handlers -----
   // Only ever invoked while a game is running, i.e. when onlineGameInfo (and
@@ -195,11 +194,6 @@ export function useOnlineGame(
     socket?.emit('game_action', { type: 'CLAIM_CANCEL' });
   };
 
-  const handleOnlineSetRevealAll = (enabled: boolean) => {
-    setOnlineRevealAll(enabled);
-    socket?.emit('set_reveal_all', { revealAll: enabled });
-  };
-
   const handleOnlineHint = () => {
     if (!onlineState || !onlineGameInfo) return;
     const localSeat = onlineGameInfo.seat;
@@ -227,7 +221,6 @@ export function useOnlineGame(
     onlineHandScore,
     onlineTotalsByName,
     onlineConnected,
-    onlineRevealAll,
     handleOnlineDiscard,
     handleOnlineDeclareWin,
     handleOnlineAddKong,
@@ -235,7 +228,6 @@ export function useOnlineGame(
     handleOnlineClaimResponse,
     handleOnlineClaimIntent,
     handleOnlineClaimCancel,
-    handleOnlineSetRevealAll,
     handleOnlineHint,
     handleOnlineNewHand,
     handleOnlineThrowDice,

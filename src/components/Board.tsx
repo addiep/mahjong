@@ -32,7 +32,7 @@
  *   four copies already in hand) as well as promoting an existing pung.
  */
 
-import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useMemo, useRef } from 'react';
 import type {
   GameState, PlayerState, SeatIndex, Wind, DeclaredMeld, TileId, ClaimDecision,
   KnitMode,
@@ -51,6 +51,7 @@ import { TripHands } from './TripHands';
 import { useClaimHand } from '../hooks/useClaimHand';
 import { useLooseRestock } from '../hooks/useLooseRestock';
 import { useDiscardThrow } from '../hooks/useDiscardThrow';
+import { useElementSize } from '../hooks/useElementSize';
 import styles from './Board.module.css';
 
 type SeatPosition = 'bottom' | 'right' | 'top' | 'left';
@@ -68,7 +69,6 @@ function seatPositions(playerCount: number): SeatPosition[] {
 export interface BoardProps {
   readonly state: GameState;
   readonly localSeat?: SeatIndex | undefined;
-  readonly revealAll?: boolean | undefined;
   readonly onDiscard?: ((tileId: TileId) => void) | undefined;
   readonly onDeclareWin?: (() => void) | undefined;
   readonly onAddKong?: ((tileId: TileId) => void) | undefined;
@@ -105,7 +105,6 @@ function turnSeat(state: GameState): SeatIndex {
 export function Board({
   state,
   localSeat,
-  revealAll = true,
   onDiscard,
   onDeclareWin,
   onAddKong,
@@ -153,7 +152,7 @@ export function Board({
         position={position}
         pending={opening ? pendingHand(state, player, deal) : undefined}
         isCurrent={opening ? player.seat === opening.thrower && !deal : player.seat === turnSeat(state)}
-        faceDown={!revealAll && player.seat !== base}
+        faceDown={player.seat !== base}
         interactive={isInteractive}
         isDiscarding={isDiscarding}
         onDiscard={isInteractive ? onDiscard : undefined}
@@ -411,29 +410,19 @@ function discardGrid(w: number, h: number, count: number, compact: boolean): Gri
   }
 }
 
-function useElementSize<T extends HTMLElement>(ref: RefObject<T>): { w: number; h: number } {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return size;
-}
-
+/** The grid's cells in a fixed shuffled order (each tile index picks one). */
 function cellOrder(cols: number, rows: number): Array<[number, number]> {
-  const cells: Array<[number, number]> = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
-  return cells.sort((a, b) => hashFloat(`${a[0]}-${a[1]}`, 7) - hashFloat(`${b[0]}-${b[1]}`, 7));
+  const cells: Array<{ cell: [number, number]; key: number }> = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) cells.push({ cell: [c, r], key: hashFloat(`${c}-${r}`, 7) });
+  }
+  return cells.sort((a, b) => a.key - b.key).map(x => x.cell);
 }
 
-function discardStyle(id: string, index: number, grid: Grid, w: number, h: number): CSSProperties {
+function discardStyle(
+  id: string, index: number, grid: Grid, order: ReadonlyArray<[number, number]>, w: number, h: number,
+): CSSProperties {
   const { cols, rows, scale } = grid;
-  const order = cellOrder(cols, rows);
   const [c, r] = order[index % order.length] ?? [0, 0];
   const cw = w / cols;
   const ch = h / rows;
@@ -457,6 +446,7 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
   const poolRef = useRef<HTMLDivElement>(null);
   const { w, h } = useElementSize(poolRef);
   const grid = discardGrid(w, h, discardPool.length, compact);
+  const order = useMemo(() => cellOrder(grid.cols, grid.rows), [grid.cols, grid.rows]);
   const current = state.players.find((p) => p.seat === (opening?.thrower ?? turnSeat(state)));
 
   // Screen side (0 top, 1 right, 2 bottom, 3 left) East's wall is on.
@@ -506,7 +496,7 @@ function DiscardArea({ state, compact, deal, localSeat, base, onThrowDice }: {
         )}
         <div ref={poolRef} className={styles.discardPool} aria-label={`${discardPool.length} tiles discarded`}>
           {w > 0 && discardPool.map((tile, i) => (
-            <div key={tile.id} data-discard={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, w, h)}>
+            <div key={tile.id} data-discard={tile.id} className={styles.discardTile} style={discardStyle(tile.id, i, grid, order, w, h)}>
               <Tile
                 tile={tile}
                 size={Math.round(DISCARD_TILE * grid.scale)}

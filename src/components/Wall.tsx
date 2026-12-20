@@ -47,7 +47,8 @@
  * left comes from the engine's `wallView`; this only places them on screen.
  */
 
-import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useRef } from 'react';
+import { useElementSize } from '../hooks/useElementSize';
 import { RING_STACKS, STACKS_PER_WALL, type WallStack } from '@mahjong/engine';
 import styles from './Wall.module.css';
 
@@ -73,20 +74,6 @@ function perimeterSlots(w: number, h: number, scale: number): Slot[] {
     ...side(i => ({ x: along(w / 2, STACKS_PER_WALL - 1 - i), y: h - m, vertical: false })),
     ...side(i => ({ x: m, y: along(h / 2, STACKS_PER_WALL - 1 - i), vertical: true })),
   ];
-}
-
-function useElementSize<T extends HTMLElement>(ref: RefObject<T>): { w: number; h: number } {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return size;
 }
 
 /**

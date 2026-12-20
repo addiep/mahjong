@@ -136,7 +136,7 @@ function scatteredDiscards() {
 }
 
 const board = `<div class="app">
-  <div class="toolbar"><span class="title">Mah Jong</span><div class="controls"><label>Players <select><option>4</option></select></label><label><input type="checkbox" checked> Reveal all hands</label></div></div>
+  <div class="toolbar"><span class="title">Mah Jong</span><div class="controls"><label>Players <select><option>4</option></select></label></div></div>
   <div class="tableArea">
     <div class="board" data-players="4">
       <aside class="scorePanel">
