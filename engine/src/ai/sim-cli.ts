@@ -199,6 +199,23 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
     question: 'T1. The value of the ordinary plan (normalPlanEv, now 40) that a special hand must beat. Sweep it, against the current AI.',
     challengers: [20, 80, 160, 320].map(n => v(`normalPlanEv ${n}`, { normalPlanEv: n })),
   },
+  'normal-ev-suit': {
+    question: 'T2. The value of the ordinary plan depends on the most tiles held in one suit (concealed + melded), from the dealt-hand table (about -40, 7, 158, 385, 1243 for 5..9), against the current AI. Floor 100.',
+    challengers: [
+      v('flat 100 (control)', { normalPlanEv: 100 }),
+      ...[0.25, 0.33, 0.5, 1].map(k => v(`suit table x${k}, floor 100`, {
+        normalPlanEv: 100,
+        normalPlanBySuit: [0,0,0,0,0,0,7,158,385,1243,1243,1243,1243,1243,1243].map(x => x * k),
+      })),
+    ],
+  },
+  'knit-crowd': {
+    question: 'K1. A knitting read counts as an opponent collecting both suits it keeps (so I lean to the third suit). Run with --knit, against the current AI.',
+    challengers: [
+      v('knit crowding', { knitCrowding: true }),
+      v('knit crowding + crowdPenalty 2', { knitCrowding: true, crowdPenalty: 2 }),
+    ],
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [

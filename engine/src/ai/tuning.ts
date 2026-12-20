@@ -175,6 +175,14 @@ export interface AiTuning {
    * Undefined = off (the old behaviour: always claim a pung that fits the plan).
    */
   pungNeedsProgress?: 'suited' | 'all';
+  /**
+   * Hand-specific value of the ordinary plan, by the most tiles held in one suit
+   * (concealed plus melded; index 0-14). The bar a special hand must beat is
+   * max(normalPlanEv, table[n]) x commitMargin. Unset = the flat normalPlanEv.
+   */
+  normalPlanBySuit?: number[];
+  /** A knitting read counts as an opponent collecting both of the suits it keeps (suit crowding and the unpopular bonus). Off = ignored, the old behaviour. */
+  knitCrowding?: boolean;
   // --- 2026-12-18 live-tile claim rules (off by default) ---
   /** Chow (while chowMode is 'never'): claim only if at most this many live tiles would finish the shape instead. */
   chowLiveMax?: number;

@@ -45,6 +45,8 @@ export interface TargetGuess {
   /** The raw tally score behind this guess (higher = stronger). */
   readonly score:      number;
   readonly confidence: Confidence;
+  /** For a knitting guess with two kept suits: those suits. */
+  readonly suits?:     readonly Suit[];
 }
 
 /** How close a player looks to a win, from public signals only. */
@@ -288,7 +290,7 @@ function inferOne(
     : 'going for a mixed hand';
 
   // -- Rank and label --
-  const topGuesses = rankGuesses(tally, { knitting: knitLabel, mixed: mixedLabel });
+  const topGuesses = rankGuesses(tally, { knitting: knitLabel, mixed: mixedLabel }, keptSuits.length === 2 ? keptSuits : undefined);
   const closeness  = assessCloseness(player, myDiscards);
   const summary    = buildSummary(player.name, topGuesses, closeness, myDiscards.length);
 
@@ -322,6 +324,7 @@ function confidenceOf(score: number): Confidence {
 function rankGuesses(
   tally:  Record<TargetKind, number>,
   labels: Partial<Record<TargetKind, string>> = {},
+  knitSuits?: readonly Suit[],
 ): TargetGuess[] {
   const kinds = Object.keys(tally) as TargetKind[];
   return kinds
@@ -334,6 +337,7 @@ function rankGuesses(
       label:      labels[g.kind] ?? targetLabel(g.kind),
       score:      g.score,
       confidence: confidenceOf(g.score),
+      ...(g.kind === 'knitting' && knitSuits ? { suits: knitSuits } : {}),
     }));
 }
 

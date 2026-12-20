@@ -125,7 +125,16 @@ function bestSpecialTarget(state: GameState, seat: SeatIndex, margin: number): S
     }
   }
 
-  if (best && best.ev >= activeTuning().normalPlanEv * margin) return best.plan;
+  let bar = activeTuning().normalPlanEv;
+  const bySuit = activeTuning().normalPlanBySuit;
+  if (bySuit) {
+    const n: Record<string, number> = { bamboo: 0, characters: 0, circles: 0 };
+    for (const t of player.concealed) if (isSuited(t)) n[(t as SuitedTile).suit]! += 1;
+    for (const m of player.melds) for (const t of m.tiles) if (isSuited(t)) n[(t as SuitedTile).suit]! += 1;
+    const most = Math.max(n.bamboo!, n.characters!, n.circles!);
+    bar = Math.max(bar, bySuit[Math.min(most, bySuit.length - 1)] ?? 0);
+  }
+  if (best && best.ev >= bar * margin) return best.plan;
   return null;
 }
 
@@ -272,6 +281,7 @@ function suitCrowding(inference: TableInference | undefined, seat: SeatIndex): R
     if (p.seat === seat) continue;
     for (const g of p.topGuesses) {
       if (g.kind === 'bamboo' || g.kind === 'characters' || g.kind === 'circles') n[g.kind] += 1;
+      else if (g.kind === 'knitting' && g.suits && activeTuning().knitCrowding) for (const s of g.suits) n[s] += 1;
     }
   }
   return n;
@@ -286,6 +296,8 @@ function popularSuits(inference: TableInference | undefined, seat: SeatIndex): S
     for (const g of p.topGuesses) {
       if (g.kind === 'bamboo' || g.kind === 'characters' || g.kind === 'circles') {
         popular.add(g.kind);
+      } else if (g.kind === 'knitting' && g.suits && activeTuning().knitCrowding) {
+        for (const s of g.suits) popular.add(s);
       }
     }
   }
