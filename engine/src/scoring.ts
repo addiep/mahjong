@@ -301,8 +301,8 @@ function scoreNormalReading(hand: FullHand, input: ScoreInput, cfg: ScoringConfi
   addDouble('pung/kong of the wind of the round', roundWindMelds);
 
   // Complete set of flowers / seasons (doubles twice each).
-  if (hasCompleteSet(input.bonusTiles, isFlower)) addDouble('bouquet (flowers)', 3);
-  if (hasCompleteSet(input.bonusTiles, isSeason)) addDouble('bouquet (seasons)', 3);
+  if (hasCompleteSet(input.bonusTiles, isFlower)) addDouble('bouquet (flowers)', 1);
+  if (hasCompleteSet(input.bonusTiles, isSeason)) addDouble('bouquet (seasons)', 1);
 
   // Original call (applies to all players).
   if (input.originalCall) addDouble('original call', 1);
@@ -923,8 +923,8 @@ export function scoreExposedMelds(
   // No clean-hand or purity doubling here: both are for the winning hand only
   // (Adam, 2026-12-08). We do not play fishing hands either.
 
-  if (hasCompleteSet(bonusTiles, isFlower)) addDouble('bouquet (flowers)', 3);
-  if (hasCompleteSet(bonusTiles, isSeason)) addDouble('bouquet (seasons)', 3);
+  if (hasCompleteSet(bonusTiles, isFlower)) addDouble('bouquet (flowers)', 1);
+  if (hasCompleteSet(bonusTiles, isSeason)) addDouble('bouquet (seasons)', 1);
 
   // No base points means nothing to double; avoid returning a doubled zero.
   const total = base === 0 ? 0 : base * Math.pow(2, doublings);

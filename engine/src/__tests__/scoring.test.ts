@@ -86,9 +86,9 @@ describe('normal scoring — base points and doublings', () => {
     expect(r.basePoints).toBe(42);                  // 26 melds/going + 4 flowers × 4 pts, folded in
     expect(r.lines.filter(l => l.label === 'flower')).toHaveLength(4);
     expect(r.bonusTileCount).toBe(4);
-    expect(r.doublings).toBe(6);                    // bouquet flowers 3 + purity 3
+    expect(r.doublings).toBe(4);                    // bouquet flowers 1 + purity 3
     expect(r.doublingLines.some(l => l.label === 'bouquet (flowers)')).toBe(true);
-    expect(r.total).toBe(1000);                      // 42 × 128 = 5376, capped at limit
+    expect(r.total).toBe(672);                       // 42 × 16
   });
 
   it('doubles a bonus tile\'s points along with the rest of the hand, not just the base (2026-07-10)', () => {
@@ -445,10 +445,10 @@ describe('scoreExposedMelds — flower/season points fold into base like a pung'
   it('still applies the complete-set bouquet doubling on top of the folded-in points', () => {
     const bonus = [FL('plum'), FL('orchid'), FL('chrysanthemum'), FL('bamboo')];
     const r = scoreExposedMelds([], bonus, undefined, 'south' as Wind, []);
-    // base: 4 flowers × 4 = 16; doublings: bouquet (flowers) 3.
+    // base: 4 flowers × 4 = 16; doublings: bouquet (flowers) 1.
     expect(r.basePoints).toBe(16);
     expect(r.doublingLines.some(l => l.label === 'bouquet (flowers)')).toBe(true);
-    expect(r.total).toBe(128); // 16 × 8
+    expect(r.total).toBe(32); // 16 × 2
   });
 });
 
