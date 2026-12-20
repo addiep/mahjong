@@ -33,6 +33,14 @@ export function onTrip(fn: Listener): () => void {
   return () => { listeners.delete(fn); };
 }
 
+/** When the latest hand trip will be over (ms, performance.now clock). */
+let busyUntil = 0;
+
+/** How long until every hand sent out so far has gone home; 0 when none is out. */
+export function tripTimeLeft(): number {
+  return Math.max(0, busyUntil - performance.now());
+}
+
 /** Sends a hand out. With reduced motion, or nobody to draw it, the tile just moves. */
 export function playTrip(spec: TripSpec): void {
   const reduced = typeof window !== 'undefined'
@@ -43,6 +51,7 @@ export function playTrip(spec: TripSpec): void {
     spec.onEnd?.();
     return;
   }
+  busyUntil = Math.max(busyUntil, performance.now() + (spec.delay ?? 0) + TRIP_TOTAL_MS);
   listeners.forEach(fn => fn(spec));
 }
 

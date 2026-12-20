@@ -9,6 +9,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import type { GameState } from '@mahjong/engine';
+import { tripTimeLeft } from '../lib/handTrip';
 
 interface Seen {
   readonly hand: number; readonly count: number; readonly lastId: string | null;
@@ -19,8 +20,8 @@ interface Seen {
 }
 
 const THROW_MS = 460;
-/** A claim brings the claimer's hand out first, so the tile is thrown once it has gone home. */
-const AFTER_CLAIM_MS = 1100;
+/** A claim brings the claimer's hand out first; the tile is thrown once that hand has gone home. */
+const AFTER_TRIP_MS = 150;
 
 export function useDiscardThrow(state: GameState): void {
   const seen = useRef<Seen | null>(null);
@@ -55,7 +56,9 @@ export function useDiscardThrow(state: GameState): void {
       const seat = entry && entry.tile.id === last.id ? entry.seat : state.currentSeat;
       const from = rects.current.get(last.id)
         ?? document.querySelector(`[data-seat="${seat}"]`)?.getBoundingClientRect();
-      const hold = claimedFirst ? AFTER_CLAIM_MS : 0;
+      // useClaimHand runs just before this, so a claim's trip is already counted.
+      const left = tripTimeLeft();
+      const hold = left > 0 ? left + AFTER_TRIP_MS : claimedFirst ? AFTER_TRIP_MS : 0;
       if (el && from) {
         if (hold) el.style.visibility = 'hidden';
         const to = el.getBoundingClientRect();
