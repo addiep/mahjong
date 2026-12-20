@@ -216,6 +216,19 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('knit crowding + crowdPenalty 2', { knitCrowding: true, crowdPenalty: 2 }),
     ],
   },
+  'recheck': {
+    question: 'R1. Re-check older settings against the AI with normalPlanEv 100 (they were tuned at 40): lone dragon and own wind keep-values (now 7), going dirty (turn 5), defence scale (2).',
+    challengers: [
+      v('lone dragon keep 5.5', { keep: { dragon: 5.5 } }),
+      v('lone dragon keep 9', { keep: { dragon: 9 } }),
+      v('lone own wind keep 5.5', { keep: { ownWind: 5.5 } }),
+      v('lone own wind keep 9', { keep: { ownWind: 9 } }),
+      v('go dirty at turn 3', { dirtySwitchTurn: 3 }),
+      v('go dirty at turn 8', { dirtySwitchTurn: 8 }),
+      v('defence scale 0', { dangerScale: 0 }),
+      v('defence scale 8', { dangerScale: 8 }),
+    ],
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [
