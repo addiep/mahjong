@@ -195,6 +195,10 @@ export const EXPERIMENTS: Record<string, { question: string; challengers: Varian
       v('pung only if progress (all tiles)', { pungNeedsProgress: 'all' }),
     ],
   },
+  'normal-ev': {
+    question: 'T1. The value of the ordinary plan (normalPlanEv, now 40) that a special hand must beat. Sweep it, against the current AI.',
+    challengers: [20, 80, 160, 320].map(n => v(`normalPlanEv ${n}`, { normalPlanEv: n })),
+  },
   'chow-live': {
     question: 'C1. Chow only when the shape it uses is hard to finish by drawing (few live tiles would complete it), against the current AI (which never chows).',
     challengers: [
