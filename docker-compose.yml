@@ -4,7 +4,7 @@
 #
 # Prerequisites:
 #   1. Copy .env.example to .env and set GAME_PASSWORD.
-#   2. Point mj.adamsmith.cv at this server's IP.
+#   2. Point mj.adamsmith.name at this server's IP.
 #   3. Caddy obtains/renews TLS certs automatically via Let's Encrypt HTTP-01 (port 80).
 
 services:

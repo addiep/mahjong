@@ -7,7 +7,7 @@ Hong Kong / Cantonese Mahjong web app built with React and TypeScript.
 A fully rule-compliant implementation of Hong Kong Mahjong for 3 or 4 players, played
 online: an authoritative Node.js + Socket.io server runs the shared engine, validates every
 action, and broadcasts a per-seat filtered view to each client. Empty seats are filled by
-the built-in heuristic AI. The live game runs at https://mj.adamsmith.cv.
+the built-in heuristic AI. The live game runs at https://mj.adamsmith.name.
 
 The rule-based AI opponents and a live opponent-modelling (inference) read-out are both
 built in. The AI plays a fixed heuristic strategy (no machine learning) and can also drive a

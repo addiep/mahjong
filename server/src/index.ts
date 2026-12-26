@@ -36,10 +36,11 @@ const STATIC_DIR = path.resolve(
 );
 
 // Allowed CORS origins for the Socket.io handshake. In production the client and
-// server share one origin (mj.adamsmith.cv), so same-origin requests need no
+// server share one origin (mj.adamsmith.name), so same-origin requests need no
 // CORS at all; this allowlist mainly covers the Vite dev server on another port.
 // Override with a comma-separated CORS_ORIGIN env var if the host changes.
 const DEFAULT_CORS_ORIGINS = [
+  'https://mj.adamsmith.name',
   'https://mj.adamsmith.cv',
   'http://localhost:5173',
   'http://localhost:3000',
