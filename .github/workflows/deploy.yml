@@ -31,7 +31,9 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p ${{ secrets.VPS_PORT || 22 }} -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
 
+      # Caddy is restarted because the Caddyfile is mounted as a single file:
+      # git reset replaces it, and the running container keeps the old one.
       - name: Deploy (git pull + docker compose up -d --build)
         run: |
           ssh -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "set -euo pipefail && cd ${{ secrets.VPS_DEPLOY_PATH }} && git fetch origin main && git reset --hard origin/main && docker compose up -d --build && docker image prune -f"
+            "set -euo pipefail && cd ${{ secrets.VPS_DEPLOY_PATH }} && git fetch origin main && git reset --hard origin/main && docker compose up -d --build && docker compose restart caddy && docker image prune -f"
